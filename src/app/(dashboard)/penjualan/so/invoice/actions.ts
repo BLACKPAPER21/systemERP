@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { invoices, salesOrders } from "@/db/schema/sales";
 import { customers } from "@/db/schema/master";
 import { desc, eq, sql } from "drizzle-orm";
+<<<<<<< HEAD
 import { requireRole } from "@/lib/auth-guard";
 
 export async function getInvoices() {
@@ -12,6 +13,11 @@ export async function getInvoices() {
     // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — invoice: Gudang tidak berhak).
     await requireRole(["owner", "sales", "keuangan"]);
 
+=======
+
+export async function getInvoices() {
+  try {
+>>>>>>> Penjualan-Klp1-Progres-3
     // Mengambil daftar Invoice, join dengan SO untuk dapat ID Customer, lalu join ke Customer
     const data = await db
       .select({

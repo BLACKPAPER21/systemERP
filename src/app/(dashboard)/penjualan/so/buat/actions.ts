@@ -3,11 +3,17 @@
 import { db } from "@/db";
 import { salesOrders, salesOrderItems } from "@/db/schema/sales";
 import { customers, products } from "@/db/schema/master";
+<<<<<<< HEAD
 import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guard";
 import { generateDocNumber } from "@/services/numbering";
 import { logAudit } from "@/services/audit";
+=======
+import { desc, eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/auth-guard";
+>>>>>>> Penjualan-Klp1-Progres-3
 
 export interface CreateSOItemInput {
   productId: string | number;
@@ -33,10 +39,13 @@ export interface CreateSOPayload {
 
 export async function getFormOptions() {
   try {
+<<<<<<< HEAD
     // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
     // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — buat SO: hanya Owner & Sales).
     await requireRole(["owner", "sales"]);
 
+=======
+>>>>>>> Penjualan-Klp1-Progres-3
     const listCustomer = await db
       .select({ id: customers.id, nama: customers.nama })
       .from(customers);
@@ -63,7 +72,11 @@ export async function getFormOptions() {
 
 export async function createSO(data: CreateSOPayload) {
   try {
+<<<<<<< HEAD
     const sesi = await requireRole(["owner", "sales"]);
+=======
+    await requireRole(["owner", "sales"]);
+>>>>>>> Penjualan-Klp1-Progres-3
 
     const totalQtyPerProduk = new Map<number, number>();
     for (const item of data.items) {
@@ -134,7 +147,10 @@ export async function createSO(data: CreateSOPayload) {
     let nomorSO = "";
 
     await db.transaction(async (tx) => {
+<<<<<<< HEAD
 Penjualan-Klp1-Progres-3
+=======
+>>>>>>> Penjualan-Klp1-Progres-3
       const tanggalAcuan = data.tanggal ? new Date(data.tanggal) : new Date();
       const baseDate = Number.isNaN(tanggalAcuan.getTime()) ? new Date() : tanggalAcuan;
       const tahun = baseDate.getFullYear();
@@ -171,9 +187,12 @@ Penjualan-Klp1-Progres-3
         nomorSO = `${prefix}${String(nextUrut).padStart(4, "0")}`;
       }
 
+<<<<<<< HEAD
       nomorSO = await generateDocNumber(tx, "SO");
       main
 
+=======
+>>>>>>> Penjualan-Klp1-Progres-3
       const [newSo] = await tx
         .insert(salesOrders)
         .values({
@@ -188,12 +207,20 @@ Penjualan-Klp1-Progres-3
           jumlahCicilan,
           tenggat,
           bayarAwal: String(bayarAwal),
+<<<<<<< HEAD
           dibuatOleh: sesi.userId, // pembuat sesungguhnya, bukan dipaku ke id 1
+=======
+          dibuatOleh: 1,
+>>>>>>> Penjualan-Klp1-Progres-3
         })
         .returning({ id: salesOrders.id });
 
       const itemsToInsert = data.items.map((item) => ({
+<<<<<<< HEAD
         soId: newSo!.id,
+=======
+        soId: newSo.id,
+>>>>>>> Penjualan-Klp1-Progres-3
         productId: Number(item.productId),
         qty: String(item.qty),
         hargaSatuan: String(item.harga),
@@ -201,6 +228,7 @@ Penjualan-Klp1-Progres-3
       }));
 
       await tx.insert(salesOrderItems).values(itemsToInsert);
+<<<<<<< HEAD
 
       await logAudit(tx, {
         userId: sesi.userId,
@@ -209,6 +237,8 @@ Penjualan-Klp1-Progres-3
         entitasId: newSo!.id,
         detail: { nomor: nomorSO, total: totalNilai, metode },
       });
+=======
+>>>>>>> Penjualan-Klp1-Progres-3
     });
 
     revalidatePath("/penjualan/so");
