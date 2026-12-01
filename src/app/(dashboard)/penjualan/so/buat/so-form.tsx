@@ -46,6 +46,7 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
 
   // State Metode Pembayaran (Cash / Utang)
   const [metodePembayaran, setMetodePembayaran] = useState<MetodePembayaran>("utang");
+  const [uangDiterimaInput, setUangDiterimaInput] = useState<string>("0");
   const [jumlahCicilanInput, setJumlahCicilanInput] = useState<string>("3");
   const [tenggat, setTenggat] = useState<string>(() => {
     const d = new Date();
@@ -118,6 +119,11 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
     }
   };
 
+  const handleUangDiterimaChange = (value: string) => {
+    const digitsOnly = value.replace(/[^\d]/g, "");
+    setUangDiterimaInput(digitsOnly);
+  };
+
   const handleCicilanChange = (value: string) => {
     const digitsOnly = value.replace(/[^\d]/g, "");
     setJumlahCicilanInput(digitsOnly);
@@ -147,6 +153,11 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
   }, {});
 
   const grandTotal = items.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+
+  const nominalUangDiterima = Number(uangDiterimaInput || 0);
+  const selisihCash = nominalUangDiterima - grandTotal;
+  const uangKembalian = Math.max(0, selisihCash);
+  const kurangBayarCash = Math.max(0, grandTotal - nominalUangDiterima);
 
   const parsedCicilan = Math.max(1, parseInt(jumlahCicilanInput || "1", 10) || 1);
   const rawBayarAwal = Number(bayarAwalInput || 0);
@@ -200,6 +211,16 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       }
     }
 
+    if (metodePembayaran === "cash") {
+      if (nominalUangDiterima < grandTotal) {
+        return alert(
+          `Nominal uang pelanggan (${formatRupiah(nominalUangDiterima)}) masih kurang ${formatRupiah(
+            kurangBayarCash
+          )} dari total tagihan (${formatRupiah(grandTotal)})!`
+        );
+      }
+    }
+
     if (metodePembayaran === "utang") {
       if (!jumlahCicilanInput || parsedCicilan < 1) {
         return alert("Isi jumlah bayar berapa kali (minimal 1 kali)!");
@@ -221,6 +242,8 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       tanggal,
       total: grandTotal,
       metodePembayaran,
+      uangDiterima: metodePembayaran === "cash" ? nominalUangDiterima : undefined,
+      uangKembalian: metodePembayaran === "cash" ? uangKembalian : undefined,
       jumlahCicilan: metodePembayaran === "utang" ? parsedCicilan : 1,
       tenggat: metodePembayaran === "utang" ? tenggat : null,
       bayarAwal: nominalBayarAwal,
@@ -233,7 +256,15 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
     setIsLoading(false);
 
     if (res.success) {
-      alert("Sales Order berhasil dibuat!");
+      if (metodePembayaran === "cash") {
+        alert(
+          `Sales Order berhasil dibuat!\n` +
+            `Uang Diterima: ${formatRupiah(nominalUangDiterima)}\n` +
+            `Uang Kembalian: ${formatRupiah(uangKembalian)}`
+        );
+      } else {
+        alert("Sales Order berhasil dibuat!");
+      }
       router.push("/penjualan/so");
     } else {
       alert(res.error || "Gagal menyimpan SO.");
@@ -285,107 +316,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
               onChange={(e) => setTanggal(e.target.value)}
             />
           </div>
-        </div>
-
-        <hr />
-
-        {/* PILIHAN PEMBAYARAN: CASH / UTANG */}
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-gray-700">
-              Skema Pembayaran Pelanggan <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
-              <button
-                type="button"
-                onClick={() => handleMetodeChange("cash")}
-                className={`p-3 rounded-lg border text-left transition ${
-                  metodePembayaran === "cash"
-                    ? "border-blue-600 bg-blue-50 text-blue-900 font-semibold"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                <div className="text-sm">Cash</div>
-                <div className="text-xs font-normal text-gray-500">
-                  Lunas otomatis setelah SO dikonfirmasi &amp; Invoice terbit
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleMetodeChange("utang")}
-                className={`p-3 rounded-lg border text-left transition ${
-                  metodePembayaran === "utang"
-                    ? "border-blue-600 bg-blue-50 text-blue-900 font-semibold"
-                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                <div className="text-sm">Utang</div>
-                <div className="text-xs font-normal text-gray-500">
-                  Atur jumlah cicilan, tenggat, &amp; bayar awal
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {metodePembayaran === "utang" && (
-            <div className="p-4 rounded-xl border bg-amber-50/40 space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-700">
-                    Bayar Berapa Kali <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="Contoh: 3"
-                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
-                    value={jumlahCicilanInput}
-                    onChange={(e) => handleCicilanChange(e.target.value)}
-                    onBlur={() => {
-                      if (!jumlahCicilanInput) setJumlahCicilanInput("1");
-                    }}
-                  />
-                  <p className="text-xs text-gray-500">
-                    Estimasi per termin: {formatRupiah(cicilanPerTermin)}
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-700">
-                    Tenggat <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
-                    value={tenggat}
-                    onChange={(e) => setTenggat(e.target.value)}
-                  />
-                  <p className="text-xs text-gray-500">Batas jatuh tempo pelunasan</p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-700">
-                    Bayar Awal (Rp)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="0"
-                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
-                    value={bayarAwalInput}
-                    onChange={(e) => handleBayarAwalChange(e.target.value)}
-                    onBlur={() => {
-                      if (!bayarAwalInput) setBayarAwalInput("0");
-                    }}
-                  />
-                  <p className="text-xs text-gray-500">
-                    Sisa piutang awal: {formatRupiah(sisaPiutang)}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         <hr />
@@ -477,16 +407,202 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
             </table>
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mt-4">
+          <div className="flex justify-start mt-4">
             <Button type="button" variant="outline" onClick={addRow} className="flex items-center gap-2">
               <Plus className="h-4 w-4" /> Tambah Baris
             </Button>
+          </div>
+        </div>
+
+        <hr />
+
+        {/* PILIHAN PEMBAYARAN: CASH / UTANG */}
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label className="text-sm font-semibold text-gray-700">
+              Skema Pembayaran Pelanggan <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+              <button
+                type="button"
+                onClick={() => handleMetodeChange("cash")}
+                className={`p-3 rounded-lg border text-left transition ${
+                  metodePembayaran === "cash"
+                    ? "border-blue-600 bg-blue-50 text-blue-900 font-semibold"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                <div className="text-sm">Cash</div>
+                <div className="text-xs font-normal text-gray-500">
+                  Hitung uang tunai &amp; kembalian pelanggan
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleMetodeChange("utang")}
+                className={`p-3 rounded-lg border text-left transition ${
+                  metodePembayaran === "utang"
+                    ? "border-blue-600 bg-blue-50 text-blue-900 font-semibold"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                <div className="text-sm">Utang</div>
+                <div className="text-xs font-normal text-gray-500">
+                  Atur jumlah cicilan, tenggat, &amp; bayar awal
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {metodePembayaran === "cash" && (
+            <div className="p-4 rounded-xl border bg-blue-50/40 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div className="space-y-1.5">
+                  <label htmlFor="uangDiterimaCash" className="text-sm font-semibold text-gray-700">
+                    Nominal Uang Diterima (Rp) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="uangDiterimaCash"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Contoh: 100000"
+                    className="w-full border rounded-lg p-2 bg-white text-sm font-mono focus:ring-2 focus:ring-blue-500"
+                    value={uangDiterimaInput}
+                    onChange={(e) => handleUangDiterimaChange(e.target.value)}
+                    onBlur={() => {
+                      if (!uangDiterimaInput) setUangDiterimaInput("0");
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setUangDiterimaInput(String(Math.round(grandTotal)))}
+                      className="px-2.5 py-1 text-xs rounded-md border bg-white hover:bg-gray-50 font-medium text-gray-700"
+                    >
+                      Uang Pas ({formatRupiah(grandTotal)})
+                    </button>
+                    {[50000, 100000, 200000].map((nominal) => (
+                      <button
+                        key={nominal}
+                        type="button"
+                        onClick={() => setUangDiterimaInput(String(nominal))}
+                        className="px-2.5 py-1 text-xs rounded-md border bg-white hover:bg-gray-50 font-medium text-gray-700"
+                      >
+                        {formatRupiah(nominal)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-lg border bg-white space-y-1">
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span>Total Tagihan</span>
+                    <span className="font-mono font-medium text-gray-800">
+                      {formatRupiah(grandTotal)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span>Uang Diterima</span>
+                    <span className="font-mono font-medium text-gray-800">
+                      {formatRupiah(nominalUangDiterima)}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t flex items-center justify-between">
+                    <span className="text-sm font-semibold text-gray-800">
+                      {kurangBayarCash > 0 ? "Kurang Bayar:" : "Uang Kembalian:"}
+                    </span>
+                    <span
+                      className={`text-xl font-bold font-mono ${
+                        kurangBayarCash > 0 ? "text-rose-600" : "text-emerald-600"
+                      }`}
+                    >
+                      {kurangBayarCash > 0
+                        ? formatRupiah(kurangBayarCash)
+                        : formatRupiah(uangKembalian)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {metodePembayaran === "utang" && (
+            <div className="p-4 rounded-xl border bg-amber-50/40 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-gray-700">
+                    Bayar Berapa Kali <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Contoh: 3"
+                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
+                    value={jumlahCicilanInput}
+                    onChange={(e) => handleCicilanChange(e.target.value)}
+                    onBlur={() => {
+                      if (!jumlahCicilanInput) setJumlahCicilanInput("1");
+                    }}
+                  />
+                  <p className="text-xs text-gray-500">
+                    Estimasi per termin: {formatRupiah(cicilanPerTermin)}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-gray-700">
+                    Tenggat <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
+                    value={tenggat}
+                    onChange={(e) => setTenggat(e.target.value)}
+                  />
+                  <p className="text-xs text-gray-500">Batas jatuh tempo pelunasan</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-gray-700">
+                    Bayar Awal (Rp)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="w-full border rounded-lg p-2 bg-white text-sm focus:ring-2 focus:ring-blue-500"
+                    value={bayarAwalInput}
+                    onChange={(e) => handleBayarAwalChange(e.target.value)}
+                    onBlur={() => {
+                      if (!bayarAwalInput) setBayarAwalInput("0");
+                    }}
+                  />
+                  <p className="text-xs text-gray-500">
+                    Sisa piutang awal: {formatRupiah(sisaPiutang)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* RINGKASAN SKEMA & TOTAL TAGIHAN DI BAWAH SKEMA PEMBAYARAN */}
+          <div className="pt-2 flex justify-end">
             <div className="text-left sm:text-right space-y-1">
               <p className="text-xs text-gray-500">
                 Skema:{" "}
                 <span className="font-semibold text-gray-700 uppercase">
                   {metodePembayaran}
                 </span>
+                {metodePembayaran === "cash" && (
+                  <>
+                    {" "}
+                    &bull; Kembalian:{" "}
+                    <span className="font-semibold text-emerald-700">
+                      {formatRupiah(uangKembalian)}
+                    </span>
+                  </>
+                )}
                 {metodePembayaran === "utang" && (
                   <>
                     {" "}
@@ -498,7 +614,8 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
               <h2 className="text-3xl font-bold text-blue-600">{formatRupiah(grandTotal)}</h2>
               {metodePembayaran === "cash" ? (
                 <p className="text-xs text-amber-700">
-                  Status awal: <span className="font-semibold">Belum Lunas</span> (otomatis Lunas setelah dikonfirmasi &amp; Invoice diterbitkan)
+                  Status awal: <span className="font-semibold">Belum Lunas</span> (otomatis Lunas
+                  setelah dikonfirmasi &amp; Invoice diterbitkan)
                 </p>
               ) : (
                 <p className="text-xs text-gray-600">

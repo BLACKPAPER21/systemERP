@@ -12,6 +12,8 @@ import {
   Filter,
   Download,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   RotateCcw,
   Printer,
   FileSpreadsheet,
@@ -30,6 +32,8 @@ interface SOTableClientProps {
   products: OpsiProdukSO[];
   error?: string;
 }
+
+const PAGE_SIZE_OPTIONS = [5, 10, 15, 20] as const;
 
 function formatTanggalID(val: Date | string, style: "medium" | "short" = "medium"): string {
   const d = new Date(val);
@@ -86,6 +90,9 @@ export function SOTableClient({
   const [customerFilter, setCustomerFilter] = useState("all");
   const [tanggalDari, setTanggalDari] = useState("");
   const [tanggalSampai, setTanggalSampai] = useState("");
+
+  const [pageSize, setPageSize] = useState<number>(5);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -158,6 +165,29 @@ export function SOTableClient({
     tanggalSampai,
   ]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    statusFilter,
+    statusBayarFilter,
+    customerFilter,
+    tanggalDari,
+    tanggalSampai,
+    pageSize,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedData = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredData.slice(start, start + pageSize);
+  }, [filteredData, safePage, pageSize]);
+
+  const startIndex = filteredData.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(safePage * pageSize, filteredData.length);
+
   const hasActiveFilter =
     statusFilter !== "all" ||
     statusBayarFilter !== "all" ||
@@ -173,6 +203,7 @@ export function SOTableClient({
     setCustomerFilter("all");
     setTanggalDari("");
     setTanggalSampai("");
+    setCurrentPage(1);
   };
 
   const handleExportCSV = () => {
@@ -371,17 +402,37 @@ export function SOTableClient({
 
   return (
     <div className="bg-white border rounded-xl shadow-sm overflow-visible">
-      {/* BAR PENCARIAN, FILTER & EXPORT */}
+      {/* BAR PENCARIAN, JUMLAH TAMPIL, FILTER & EXPORT */}
       <div className="p-4 border-b flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari Nomor SO, Customer, User..."
-            className="w-full pl-9 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari Nomor SO, Customer, User..."
+              className="w-full pl-9 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+            <label htmlFor="pageSizeSelect" className="text-xs font-medium text-gray-600 whitespace-nowrap">
+              Tampilkan:
+            </label>
+            <select
+              id="pageSizeSelect"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="rounded-lg border bg-white px-2.5 py-2 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size} data
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
@@ -545,100 +596,139 @@ export function SOTableClient({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-gray-50/50">
-              <TableRow>
-                <TableHead>Nomor SO</TableHead>
-                <TableHead>Tanggal</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Total Nilai</TableHead>
-                <TableHead>Daftar Bayar</TableHead>
-                <TableHead>Sisa Piutang</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Status Bayar</TableHead>
-                <TableHead>Dibuat Oleh</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredData.map((row) => {
-                const isLunas = row.statusPelunasan === "Lunas";
+        <>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-gray-50/50">
+                <TableRow>
+                  <TableHead>Nomor SO</TableHead>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Total Nilai</TableHead>
+                  <TableHead>Daftar Bayar</TableHead>
+                  <TableHead>Sisa Piutang</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Status Bayar</TableHead>
+                  <TableHead>Dibuat Oleh</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {paginatedData.map((row) => {
+                  const isLunas = row.statusPelunasan === "Lunas";
 
-                return (
-                  <TableRow className="hover:bg-gray-50 align-top" key={row.id}>
-                    <TableCell className="font-medium text-blue-600">{row.nomor}</TableCell>
-                    <TableCell>{formatTanggalID(row.tanggal, "medium")}</TableCell>
-                    <TableCell className="font-medium text-gray-900">
-                      {row.namaCustomer || "-"}
-                    </TableCell>
-                    <TableCell className="font-semibold text-gray-900">
-                      {formatRupiah(Number(row.total))}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <div className="font-semibold text-gray-800">
-                        {formatRupiah(Number(row.totalBayar || 0))}
-                      </div>
-                      {row.daftarBayar && row.daftarBayar.length > 0 ? (
-                        <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
-                          {row.daftarBayar.map((bayar) => (
-                            <li key={String(bayar.id)}>
-                              {bayar.tanggal ? `${formatTanggalID(bayar.tanggal, "short")}: ` : ""}
-                              {formatRupiah(Number(bayar.nominal || 0))}
-                              {bayar.metode ? ` (${bayar.metode})` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <span className="text-xs text-gray-400">Belum ada pembayaran</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-semibold text-gray-900">
-                      {formatRupiah(Number(row.sisaPiutang ?? row.total))}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={row.status} />
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${
-                          isLunas
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-rose-50 text-rose-700 border-rose-200"
-                        }`}
-                      >
-                        {row.statusPelunasan || "Belum Lunas"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-gray-500 text-sm">
-                      {row.dibuatOleh || "-"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end items-center gap-1">
-                        <Link href={`/penjualan/so/${row.id}`}>
-                          <Button
-                            size="icon"
-                            title="Lihat Detail SO"
-                            variant="ghost"
-                            className="hover:bg-blue-50 hover:text-blue-600"
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </Link>
+                  return (
+                    <TableRow className="hover:bg-gray-50 align-top" key={row.id}>
+                      <TableCell className="font-medium text-blue-600">{row.nomor}</TableCell>
+                      <TableCell>{formatTanggalID(row.tanggal, "medium")}</TableCell>
+                      <TableCell className="font-medium text-gray-900">
+                        {row.namaCustomer || "-"}
+                      </TableCell>
+                      <TableCell className="font-semibold text-gray-900">
+                        {formatRupiah(Number(row.total))}
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        <div className="font-semibold text-gray-800">
+                          {formatRupiah(Number(row.totalBayar || 0))}
+                        </div>
+                        {row.daftarBayar && row.daftarBayar.length > 0 ? (
+                          <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
+                            {row.daftarBayar.map((bayar) => (
+                              <li key={String(bayar.id)}>
+                                {bayar.tanggal ? `${formatTanggalID(bayar.tanggal, "short")}: ` : ""}
+                                {formatRupiah(Number(bayar.nominal || 0))}
+                                {bayar.metode ? ` (${bayar.metode})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="text-xs text-gray-400">Belum ada pembayaran</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-semibold text-gray-900">
+                        {formatRupiah(Number(row.sisaPiutang ?? row.total))}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={row.status} />
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${
+                            isLunas
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-rose-50 text-rose-700 border-rose-200"
+                          }`}
+                        >
+                          {row.statusPelunasan || "Belum Lunas"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-gray-500 text-sm">
+                        {row.dibuatOleh || "-"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end items-center gap-1">
+                          <Link href={`/penjualan/so/${row.id}`}>
+                            <Button
+                              size="icon"
+                              title="Lihat Detail SO"
+                              variant="ghost"
+                              className="hover:bg-blue-50 hover:text-blue-600"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </Link>
 
-                        <SOActionMenu
-                          row={row}
-                          customers={customers}
-                          products={products}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+                          <SOActionMenu
+                            row={row}
+                            customers={customers}
+                            products={products}
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* FOOTER INFORMASI & PAGINASI */}
+          <div className="px-4 py-3 border-t bg-gray-50/40 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-gray-600">
+            <div>
+              Menampilkan <span className="font-semibold text-gray-900">{startIndex}</span>–
+              <span className="font-semibold text-gray-900">{endIndex}</span> dari{" "}
+              <span className="font-semibold text-gray-900">{filteredData.length}</span> data SO
+              (Halaman <span className="font-semibold text-gray-900">{safePage}</span> dari{" "}
+              <span className="font-semibold text-gray-900">{totalPages}</span>)
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                className="h-8 px-2.5"
+              >
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                Sebelumnya
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                className="h-8 px-2.5"
+              >
+                Berikutnya
+                <ChevronRight className="h-4 w-4 ml-1" />
+              </Button>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
