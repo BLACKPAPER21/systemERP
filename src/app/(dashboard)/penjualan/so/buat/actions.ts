@@ -21,6 +21,8 @@ export interface CreateSOPayload {
   tanggal: string;
   total: number;
   metodePembayaran?: "cash" | "utang";
+  uangDiterima?: number;
+  uangKembalian?: number;
   jumlahCicilan?: number;
   tenggat?: string | null;
   bayarAwal?: number;
@@ -103,6 +105,17 @@ export async function createSO(data: CreateSOPayload) {
 
     const metode = data.metodePembayaran === "utang" ? "utang" : "cash";
     const totalNilai = Math.max(0, Number(data.total || 0));
+    const uangDiterima =
+      metode === "cash" ? Math.max(0, Number(data.uangDiterima || 0)) : 0;
+
+    if (metode === "cash" && uangDiterima < totalNilai) {
+      return {
+        success: false,
+        error: "Nominal uang cash pelanggan kurang dari total tagihan Sales Order.",
+      };
+    }
+
+    const uangKembalian = metode === "cash" ? Math.max(0, uangDiterima - totalNilai) : 0;
     const jumlahCicilan =
       metode === "utang" ? Math.max(1, Number(data.jumlahCicilan || 1)) : 1;
     const tenggat = metode === "utang" ? data.tenggat || null : null;
@@ -113,9 +126,14 @@ export async function createSO(data: CreateSOPayload) {
         : 0;
     const sisaPiutang = Math.max(0, totalNilai - bayarAwal);
 
+    let nomorSO = "";
+
     await db.transaction(async (tx) => {
-      // Nomor berurut dari penghitung M1 (§9.7) — bukan angka acak yang bisa bentrok.
-      const nomorSO = await generateDocNumber(tx, "SO");
+      // Nomor berurut SO/2026/11/0001 dari penghitung M1 (§7.4, §9.7).
+      // Baris penghitungnya dikunci FOR UPDATE, jadi dua kasir yang menyimpan
+      // bersamaan tidak mungkin mendapat nomor yang sama — berbeda dengan
+      // menghitung nomor terbesar dari tabel SO, yang bisa bentrok.
+      nomorSO = await generateDocNumber(tx, "SO");
 
       const [newSo] = await tx
         .insert(salesOrders)
@@ -129,7 +147,7 @@ export async function createSO(data: CreateSOPayload) {
           jumlahCicilan,
           tenggat,
           bayarAwal: String(bayarAwal),
-          dibuatOleh: sesi.userId,
+          dibuatOleh: sesi.userId, // pembuat sesungguhnya, bukan dipaku ke id 1
         })
         .returning({ id: salesOrders.id });
 
@@ -155,8 +173,11 @@ export async function createSO(data: CreateSOPayload) {
     revalidatePath("/penjualan/so");
     return {
       success: true,
+      nomor: nomorSO,
       pembayaran: {
         metodePembayaran: metode,
+        uangDiterima,
+        uangKembalian,
         jumlahCicilan,
         tenggat,
         bayarAwal,
