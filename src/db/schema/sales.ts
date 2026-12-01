@@ -43,6 +43,12 @@ export const salesOrders = pgTable("sales_orders", {
   status: salesOrderStatusEnum("status").notNull().default("draft"),
   total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
   metodePembayaran: text("metode_pembayaran").notNull().default("cash"),
+  uangDiterima: numeric("uang_diterima", { precision: 14, scale: 2 })
+    .notNull()
+    .default("0"),
+  uangKembalian: numeric("uang_kembalian", { precision: 14, scale: 2 })
+    .notNull()
+    .default("0"),
   jumlahCicilan: integer("jumlah_cicilan").notNull().default(1),
   tenggat: date("tenggat", { mode: "string" }),
   bayarAwal: numeric("bayar_awal", { precision: 14, scale: 2 })

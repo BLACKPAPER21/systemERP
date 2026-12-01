@@ -31,7 +31,6 @@ export interface CreateSOPayload {
   items: CreateSOItemInput[];
 }
 
-// 1. Mengambil data dari Modul Master & Inventory
 export async function getFormOptions() {
   try {
     // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
@@ -62,12 +61,10 @@ export async function getFormOptions() {
   }
 }
 
-// 2. Menyimpan Transaksi SO dan Detail Itemnya (Database Transaction)
 export async function createSO(data: CreateSOPayload) {
   try {
     const sesi = await requireRole(["owner", "sales"]);
 
-    // Validasi stok di server sebelum transaksi
     const totalQtyPerProduk = new Map<number, number>();
     for (const item of data.items) {
       const prodId = Number(item.productId);
@@ -115,25 +112,67 @@ export async function createSO(data: CreateSOPayload) {
       };
     }
 
+    const rawBayarAwal = Number(data.bayarAwal || 0);
+    if (metode === "utang" && totalNilai > 0 && rawBayarAwal >= totalNilai) {
+      return {
+        success: false,
+        error:
+          "Bayar awal tidak boleh sama dengan atau melebihi total tagihan untuk skema pembayaran utang.",
+      };
+    }
+
     const uangKembalian = metode === "cash" ? Math.max(0, uangDiterima - totalNilai) : 0;
     const jumlahCicilan =
       metode === "utang" ? Math.max(1, Number(data.jumlahCicilan || 1)) : 1;
     const tenggat = metode === "utang" ? data.tenggat || null : null;
-    // Untuk Cash, bayarAwal disimpan 0 karena baru lunas setelah dikonfirmasi & invoice diterbitkan
     const bayarAwal =
       metode === "utang"
-        ? Math.max(0, Math.min(Number(data.bayarAwal || 0), totalNilai))
+        ? Math.max(0, Math.min(rawBayarAwal, totalNilai))
         : 0;
     const sisaPiutang = Math.max(0, totalNilai - bayarAwal);
 
     let nomorSO = "";
 
     await db.transaction(async (tx) => {
-      // Nomor berurut SO/2026/11/0001 dari penghitung M1 (§7.4, §9.7).
-      // Baris penghitungnya dikunci FOR UPDATE, jadi dua kasir yang menyimpan
-      // bersamaan tidak mungkin mendapat nomor yang sama — berbeda dengan
-      // menghitung nomor terbesar dari tabel SO, yang bisa bentrok.
+Penjualan-Klp1-Progres-3
+      const tanggalAcuan = data.tanggal ? new Date(data.tanggal) : new Date();
+      const baseDate = Number.isNaN(tanggalAcuan.getTime()) ? new Date() : tanggalAcuan;
+      const tahun = baseDate.getFullYear();
+      const bulan = String(baseDate.getMonth() + 1).padStart(2, "0");
+      const prefix = `SO/${tahun}/${bulan}/`;
+
+      const allRows = await tx
+        .select({ id: salesOrders.id, nomor: salesOrders.nomor })
+        .from(salesOrders)
+        .orderBy(desc(salesOrders.id));
+
+      let maxUrut = 0;
+      for (const row of allRows) {
+        const nomorStr = (row.nomor || "").trim();
+        if (nomorStr.startsWith(prefix)) {
+          const suffix = nomorStr.slice(prefix.length);
+          const parsed = parseInt(suffix, 10);
+          if (!Number.isNaN(parsed) && parsed > maxUrut) {
+            maxUrut = parsed;
+          }
+        }
+      }
+
+      let nextUrut = maxUrut + 1;
+      nomorSO = `${prefix}${String(nextUrut).padStart(4, "0")}`;
+
+      while (true) {
+        const [dup] = await tx
+          .select({ id: salesOrders.id })
+          .from(salesOrders)
+          .where(eq(salesOrders.nomor, nomorSO));
+        if (!dup) break;
+        nextUrut += 1;
+        nomorSO = `${prefix}${String(nextUrut).padStart(4, "0")}`;
+      }
+
       nomorSO = await generateDocNumber(tx, "SO");
+      main
 
       const [newSo] = await tx
         .insert(salesOrders)
@@ -144,6 +183,8 @@ export async function createSO(data: CreateSOPayload) {
           status: "draft",
           total: String(totalNilai),
           metodePembayaran: metode,
+          uangDiterima: String(uangDiterima),
+          uangKembalian: String(uangKembalian),
           jumlahCicilan,
           tenggat,
           bayarAwal: String(bayarAwal),

@@ -16,8 +16,6 @@ export const metadata = {
 };
 
 export default async function DetailSOPage({ params }: { params: Promise<{ id: string }> }) {
-  // §4.2 — SO boleh dilihat keempat peran. Penjaga di halaman tetap wajib:
-  // layout dan halaman dirender paralel, redirect di layout tidak menghentikannya.
   const akses = await pageAccess(["owner", "gudang", "sales", "keuangan"]);
   if (!akses.ok) return <AksesDitolak pesan={akses.pesan} />;
 
@@ -64,6 +62,15 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
       }
     : null;
 
+  const totalTagihan = Number(data.total ?? 0);
+  const isUtang = data.metodePembayaran === "utang";
+  const uangDiterima = isUtang
+    ? Number(data.bayarAwal ?? 0)
+    : Number(data.uangDiterima ?? 0);
+  const uangKembalian = isUtang
+    ? 0
+    : Number(data.uangKembalian ?? 0);
+
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-6xl mx-auto">
       <PageHeader
@@ -105,7 +112,7 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
 
         <div className="p-6">
           <h3 className="font-semibold text-gray-800 mb-4">Rincian Barang / Produk</h3>
-          <div className="border rounded-lg overflow-hidden">
+          <div className="border rounded-lg overflow-x-auto">
             <Table>
               <TableHeader className="bg-gray-100/50">
                 <TableRow>
@@ -114,6 +121,8 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
                   <TableHead className="text-right">Harga Satuan</TableHead>
                   <TableHead className="text-center w-24">Qty</TableHead>
                   <TableHead className="text-right">Subtotal</TableHead>
+                  <TableHead className="text-right border-l bg-emerald-50/40">Uang yang Diterima</TableHead>
+                  <TableHead className="text-right border-l bg-amber-50/40">Uang Kembalian</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -128,6 +137,23 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
                     <TableCell className="text-right font-mono text-sm font-semibold text-gray-900">
                       {formatRupiah(Number(item.subtotal))}
                     </TableCell>
+
+                    {index === 0 && (
+                      <>
+                        <TableCell
+                          rowSpan={serializedItems.length}
+                          className="text-right align-middle font-mono text-sm font-semibold text-emerald-600 border-l bg-emerald-50/20"
+                        >
+                          {formatRupiah(uangDiterima)}
+                        </TableCell>
+                        <TableCell
+                          rowSpan={serializedItems.length}
+                          className="text-right align-middle font-mono text-sm font-bold text-amber-600 border-l bg-amber-50/20"
+                        >
+                          {formatRupiah(uangKembalian)}
+                        </TableCell>
+                      </>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -142,6 +168,7 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
             tanggalSO={String(data.tanggal)}
             namaCustomer={data.namaCustomer}
             totalSO={String(data.total)}
+            metodePembayaran={data.metodePembayaran}
             items={serializedItems}
             invoice={serializedInvoice}
             status={data.status}
@@ -150,7 +177,7 @@ export default async function DetailSOPage({ params }: { params: Promise<{ id: s
           <div className="text-right bg-white p-4 rounded-xl border shadow-sm w-full md:w-auto min-w-[250px]">
             <p className="text-sm text-gray-500 font-medium mb-1">Total Tagihan SO</p>
             <h2 className="text-3xl font-bold text-blue-600">
-              {formatRupiah(Number(data.total))}
+              {formatRupiah(totalTagihan)}
             </h2>
           </div>
         </div>
