@@ -3,7 +3,17 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, Save, ArrowLeft } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Save,
+  ArrowLeft,
+  AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Info,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { formatRupiah } from "@/lib/format";
 import { createSO } from "./actions";
@@ -23,6 +33,15 @@ interface ItemRowState {
 
 type MetodePembayaran = "cash" | "utang";
 
+type FeedbackType = "success" | "error" | "warning";
+
+interface FeedbackModal {
+  type: FeedbackType;
+  title: string;
+  message: string;
+  redirect?: boolean;
+}
+
 const createEmptyItem = (): ItemRowState => ({
   productId: "",
   qtyInput: "1",
@@ -39,6 +58,20 @@ const parseQtyValue = (qtyInput: string): number => {
 export default function SOForm({ masterData }: { masterData: MasterData }) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackModal | null>(null);
+
+  const closeFeedback = () => {
+    const shouldRedirect = feedback?.redirect;
+    setFeedback(null);
+
+    if (shouldRedirect) {
+      router.push("/penjualan/so");
+    }
+  };
+
+  const showWarning = (message: string, title = "Periksa Kembali Data Anda") => {
+    setFeedback({ type: "warning", title, message });
+  };
 
   const [customerId, setCustomerId] = useState("");
   const [tanggal, setTanggal] = useState(() => new Date().toISOString().split("T")[0]);
@@ -172,7 +205,7 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       : 0;
 
   const handleSubmit = async () => {
-    if (!customerId) return alert("Pilih pelanggan terlebih dahulu!");
+    if (!customerId) return showWarning("Pilih pelanggan terlebih dahulu!");
 
     const normalizedItems = items.map((i) => {
       const qty = parseQtyValue(i.qtyInput);
@@ -185,7 +218,7 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
     });
 
     if (normalizedItems.some((i) => !i.productId || i.qty <= 0)) {
-      return alert("Pastikan semua baris produk terisi dan kuantitas minimal 1!");
+      return showWarning("Pastikan semua baris produk terisi dan kuantitas minimal 1!");
     }
 
     const totalQtyPerProduk = new Map<string, number>();
@@ -199,9 +232,10 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       if (produkMaster) {
         const stokTersedia = Number(produkMaster.stok);
         if (totalQtyDiminta > stokTersedia) {
-          return alert(
+          return showWarning(
             `Jumlah stok tidak mencukupi untuk produk "${produkMaster.nama}"!\n` +
-              `Stok tersedia: ${stokTersedia}, Kuantitas diminta: ${totalQtyDiminta}.`
+              `Stok tersedia: ${stokTersedia}, Kuantitas diminta: ${totalQtyDiminta}.`,
+            "Stok Tidak Mencukupi"
           );
         }
       }
@@ -209,65 +243,85 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
 
     if (metodePembayaran === "cash") {
       if (nominalUangDiterima < grandTotal) {
-        return alert(
+        return showWarning(
           `Nominal uang pelanggan (${formatRupiah(nominalUangDiterima)}) masih kurang ${formatRupiah(
             kurangBayarCash
-          )} dari total tagihan (${formatRupiah(grandTotal)})!`
+          )} dari total tagihan (${formatRupiah(grandTotal)})!`,
+          "Pembayaran Belum Mencukupi"
         );
       }
     }
 
     if (metodePembayaran === "utang") {
       if (!jumlahCicilanInput || parsedCicilan < 1) {
-        return alert("Isi jumlah bayar berapa kali (minimal 1 kali)!");
+        return showWarning("Isi jumlah bayar berapa kali (minimal 1 kali)!");
       }
       if (!tenggat) {
-        return alert("Isi tanggal tenggat pembayaran!");
+        return showWarning("Isi tanggal tenggat pembayaran!");
       }
       if (rawBayarAwal < 0) {
-        return alert("Bayar awal tidak boleh bernilai negatif!");
+        return showWarning("Bayar awal tidak boleh bernilai negatif!");
       }
       if (grandTotal > 0 && rawBayarAwal >= grandTotal) {
-        return alert(
+        return showWarning(
           `Bayar awal (${formatRupiah(rawBayarAwal)}) tidak boleh sama dengan atau melebihi total tagihan (${formatRupiah(
             grandTotal
-          )}) untuk skema utang!`
+          )}) untuk skema utang!`,
+          "Nominal Bayar Awal Tidak Valid"
         );
       }
     }
 
     setIsLoading(true);
-    const payload = {
-      customerId,
-      tanggal,
-      total: grandTotal,
-      metodePembayaran,
-      uangDiterima: metodePembayaran === "cash" ? nominalUangDiterima : undefined,
-      uangKembalian: metodePembayaran === "cash" ? uangKembalian : undefined,
-      jumlahCicilan: metodePembayaran === "utang" ? parsedCicilan : 1,
-      tenggat: metodePembayaran === "utang" ? tenggat : null,
-      bayarAwal: nominalBayarAwal,
-      sisaPiutang,
-      statusPelunasan: "Belum Lunas" as const,
-      items: normalizedItems,
-    };
 
-    const res = await createSO(payload);
-    setIsLoading(false);
+    try {
+      const payload = {
+        customerId,
+        tanggal,
+        total: grandTotal,
+        metodePembayaran,
+        uangDiterima: metodePembayaran === "cash" ? nominalUangDiterima : undefined,
+        uangKembalian: metodePembayaran === "cash" ? uangKembalian : undefined,
+        jumlahCicilan: metodePembayaran === "utang" ? parsedCicilan : 1,
+        tenggat: metodePembayaran === "utang" ? tenggat : null,
+        bayarAwal: nominalBayarAwal,
+        sisaPiutang,
+        statusPelunasan: "Belum Lunas" as const,
+        items: normalizedItems,
+      };
 
-    if (res.success) {
-      if (metodePembayaran === "cash") {
-        alert(
-          `Sales Order berhasil dibuat!\n` +
-            `Uang Diterima: ${formatRupiah(nominalUangDiterima)}\n` +
-            `Uang Kembalian: ${formatRupiah(uangKembalian)}`
-        );
+      const res = await createSO(payload);
+
+      if (res.success) {
+        setFeedback({
+          type: "success",
+          title: "Sales Order berhasil dibuat!",
+          message:
+            metodePembayaran === "cash"
+              ? `Pesanan berhasil disimpan sebagai DRAFT.\n\nUang Diterima: ${formatRupiah(
+                  nominalUangDiterima
+                )}\nUang Kembalian: ${formatRupiah(uangKembalian)}\n\nTekan Selesai untuk kembali ke daftar Sales Order.`
+              : "Pesanan berhasil disimpan sebagai DRAFT. Tekan Selesai untuk kembali ke daftar Sales Order.",
+          redirect: true,
+        });
       } else {
-        alert("Sales Order berhasil dibuat!");
+        setFeedback({
+          type: "error",
+          title: "Sales Order gagal dibuat!",
+          message: res.error || "Gagal menyimpan SO.",
+        });
       }
-      router.push("/penjualan/so");
-    } else {
-      alert(res.error || "Gagal menyimpan SO.");
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        title: "Terjadi Kesalahan",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Terjadi kesalahan saat menyimpan Sales Order.",
+      });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -636,6 +690,83 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
           </Button>
         </div>
       </div>
+
+      {/* CUSTOM FEEDBACK MODAL */}
+      {feedback && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="so-feedback-title"
+            className="w-full max-w-md animate-in fade-in zoom-in-95 duration-200 rounded-2xl bg-white p-7 shadow-2xl"
+          >
+            <div className="mb-5 flex items-center gap-4">
+              <div
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full ${
+                  feedback.type === "success"
+                    ? "bg-emerald-100"
+                    : feedback.type === "error"
+                    ? "bg-red-100"
+                    : "bg-amber-100"
+                }`}
+              >
+                {feedback.type === "success" ? (
+                  <CheckCircle className="h-7 w-7 text-emerald-600" />
+                ) : feedback.type === "error" ? (
+                  <XCircle className="h-7 w-7 text-red-600" />
+                ) : (
+                  <AlertTriangle className="h-7 w-7 text-amber-600" />
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  SYSTEMERP
+                </p>
+                <h2 id="so-feedback-title" className="text-xl font-bold text-slate-900">
+                  {feedback.title}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeFeedback}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Tutup popup"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mb-7 whitespace-pre-line text-sm leading-6 text-slate-600">
+              {feedback.message}
+            </p>
+
+            {feedback.type !== "success" && (
+              <div className="mb-6 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <Info className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
+                <p className="text-sm leading-5 text-slate-600">
+                  Periksa kembali informasi yang dimasukkan sebelum melanjutkan proses.
+                </p>
+              </div>
+            )}
+
+            <Button
+              type="button"
+              onClick={closeFeedback}
+              className={`w-full text-white ${
+                feedback.type === "success"
+                  ? "bg-blue-600 hover:bg-blue-700"
+                  : feedback.type === "error"
+                  ? "bg-red-600 hover:bg-red-700"
+                  : "bg-amber-600 hover:bg-amber-700"
+              }`}
+            >
+              {feedback.type === "success" ? "Selesai" : "Mengerti"}
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
