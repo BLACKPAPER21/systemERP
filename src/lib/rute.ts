@@ -15,7 +15,7 @@ const TUJUAN: Record<PeranRute, string> = {
   owner: "/", // Dashboard manajerial (M6)
   keuangan: "/keuangan/pembayaran", // langsung ke halaman kerja M5
   gudang: "/master/produk",
-  sales: "/master/produk",
+  sales: "/penjualan/so", // halaman kerja utama Sales; Produk tak lagi di menunya
 };
 
 export function ruteAwal(peran: PeranRute | string | undefined): string {

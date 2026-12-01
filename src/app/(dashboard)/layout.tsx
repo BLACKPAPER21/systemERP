@@ -59,7 +59,9 @@ const MENU: MenuItem[] = [
   {
     href: "/master/produk",
     label: "Produk",
-    roles: ["owner", "gudang", "sales", "keuangan"],
+    // Sales disembunyikan atas keputusan koordinator (menyimpang dari §4.2 yang
+    // memberi Sales hak L). Halamannya tetap dapat diakses Sales lewat URL.
+    roles: ["owner", "gudang", "keuangan"],
     icon: Boxes,
     group: "Master Data",
   },
@@ -117,19 +119,19 @@ const MENU: MenuItem[] = [
   {
     href: "/persediaan/kartu-stok",
     label: "Kartu Stok",
-    roles: ["owner", "gudang", "sales", "keuangan"],
+    roles: ["owner", "gudang", "keuangan"], // Sales disembunyikan — lihat catatan Produk
     icon: Boxes,
   },
   {
     href: "/persediaan/saldo-stok",
     label: "Daftar Saldo Stok",
-    roles: ["owner", "gudang", "sales", "keuangan"],
+    roles: ["owner", "gudang", "keuangan"], // Sales disembunyikan — lihat catatan Produk
     icon: Store,
   },
   {
     href: "/persediaan/peringatan-stok",
     label: "Peringatan Stok Minimum",
-    roles: ["owner", "gudang", "sales", "keuangan"],
+    roles: ["owner", "gudang", "keuangan"], // Sales disembunyikan — lihat catatan Produk
     icon: ShieldCheck,
   },
   {
