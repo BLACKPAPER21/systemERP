@@ -40,11 +40,9 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
-  // State Master (Header)
   const [customerId, setCustomerId] = useState("");
   const [tanggal, setTanggal] = useState(() => new Date().toISOString().split("T")[0]);
 
-  // State Metode Pembayaran (Cash / Utang)
   const [metodePembayaran, setMetodePembayaran] = useState<MetodePembayaran>("utang");
   const [uangDiterimaInput, setUangDiterimaInput] = useState<string>("0");
   const [jumlahCicilanInput, setJumlahCicilanInput] = useState<string>("3");
@@ -55,7 +53,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
   });
   const [bayarAwalInput, setBayarAwalInput] = useState<string>("0");
 
-  // State Detail (Items)
   const [items, setItems] = useState<ItemRowState[]>([createEmptyItem()]);
 
   const handleProductChange = (index: number, productId: string) => {
@@ -162,7 +159,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
   const parsedCicilan = Math.max(1, parseInt(jumlahCicilanInput || "1", 10) || 1);
   const rawBayarAwal = Number(bayarAwalInput || 0);
 
-  // Pada saat SO dibuat (Draft), Cash belum terbayar sebelum dikonfirmasi & invoice diterbitkan
   const nominalBayarAwal =
     metodePembayaran === "utang"
       ? Math.max(0, Math.min(rawBayarAwal, grandTotal))
@@ -231,8 +227,12 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       if (rawBayarAwal < 0) {
         return alert("Bayar awal tidak boleh bernilai negatif!");
       }
-      if (rawBayarAwal > grandTotal) {
-        return alert("Bayar awal tidak boleh melebihi total tagihan!");
+      if (grandTotal > 0 && rawBayarAwal >= grandTotal) {
+        return alert(
+          `Bayar awal (${formatRupiah(rawBayarAwal)}) tidak boleh sama dengan atau melebihi total tagihan (${formatRupiah(
+            grandTotal
+          )}) untuk skema utang!`
+        );
       }
     }
 
@@ -286,7 +286,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
       </div>
 
       <div className="p-6 space-y-6">
-        {/* HEADER: PELANGGAN & TANGGAL */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
             <label className="text-sm font-semibold text-gray-700">
@@ -320,7 +319,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
 
         <hr />
 
-        {/* DETAILS: TABEL ITEM BARANG */}
         <div className="space-y-4">
           <h3 className="font-semibold text-gray-800">Detail Pesanan Barang</h3>
           <div className="overflow-x-auto">
@@ -416,7 +414,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
 
         <hr />
 
-        {/* PILIHAN PEMBAYARAN: CASH / UTANG */}
         <div className="space-y-4">
           <div className="space-y-2">
             <label className="text-sm font-semibold text-gray-700">
@@ -586,7 +583,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
             </div>
           )}
 
-          {/* RINGKASAN SKEMA & TOTAL TAGIHAN DI BAWAH SKEMA PEMBAYARAN */}
           <div className="pt-2 flex justify-end">
             <div className="text-left sm:text-right space-y-1">
               <p className="text-xs text-gray-500">
@@ -628,7 +624,6 @@ export default function SOForm({ masterData }: { masterData: MasterData }) {
           </div>
         </div>
 
-        {/* SUBMIT BUTTON */}
         <div className="pt-6 border-t flex justify-end">
           <Button
             type="button"

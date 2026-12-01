@@ -29,7 +29,6 @@ export interface CreateSOPayload {
   items: CreateSOItemInput[];
 }
 
-// 1. Mengambil data dari Modul Master & Inventory
 export async function getFormOptions() {
   try {
     const listCustomer = await db
@@ -56,12 +55,10 @@ export async function getFormOptions() {
   }
 }
 
-// 2. Menyimpan Transaksi SO dan Detail Itemnya (Database Transaction)
 export async function createSO(data: CreateSOPayload) {
   try {
     await requireRole(["owner", "sales"]);
 
-    // Validasi stok di server sebelum transaksi
     const totalQtyPerProduk = new Map<number, number>();
     for (const item of data.items) {
       const prodId = Number(item.productId);
@@ -109,14 +106,22 @@ export async function createSO(data: CreateSOPayload) {
       };
     }
 
+    const rawBayarAwal = Number(data.bayarAwal || 0);
+    if (metode === "utang" && totalNilai > 0 && rawBayarAwal >= totalNilai) {
+      return {
+        success: false,
+        error:
+          "Bayar awal tidak boleh sama dengan atau melebihi total tagihan untuk skema pembayaran utang.",
+      };
+    }
+
     const uangKembalian = metode === "cash" ? Math.max(0, uangDiterima - totalNilai) : 0;
     const jumlahCicilan =
       metode === "utang" ? Math.max(1, Number(data.jumlahCicilan || 1)) : 1;
     const tenggat = metode === "utang" ? data.tenggat || null : null;
-    // Untuk Cash, bayarAwal disimpan 0 karena baru lunas setelah dikonfirmasi & invoice diterbitkan
     const bayarAwal =
       metode === "utang"
-        ? Math.max(0, Math.min(Number(data.bayarAwal || 0), totalNilai))
+        ? Math.max(0, Math.min(rawBayarAwal, totalNilai))
         : 0;
     const sisaPiutang = Math.max(0, totalNilai - bayarAwal);
 
@@ -129,7 +134,6 @@ export async function createSO(data: CreateSOPayload) {
       const bulan = String(baseDate.getMonth() + 1).padStart(2, "0");
       const prefix = `SO/${tahun}/${bulan}/`;
 
-      // Ambil semua nomor SO yang sudah ada untuk menghitung nomor urut berikutnya
       const allRows = await tx
         .select({ id: salesOrders.id, nomor: salesOrders.nomor })
         .from(salesOrders)
@@ -169,6 +173,8 @@ export async function createSO(data: CreateSOPayload) {
           status: "draft",
           total: String(totalNilai),
           metodePembayaran: metode,
+          uangDiterima: String(uangDiterima),
+          uangKembalian: String(uangKembalian),
           jumlahCicilan,
           tenggat,
           bayarAwal: String(bayarAwal),
