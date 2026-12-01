@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, FileText, Printer, XCircle } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
-import { confirmSO, generateInvoiceAndCutStock } from "./actions";
+import {
+  confirmSO,
+  generateInvoiceAndCutStock,
+  markCashInvoicePaidOnPrint,
+} from "./actions";
 
 export interface InvoiceInfoCetak {
   id: number;
@@ -32,6 +36,7 @@ interface SOActionButtonsProps {
   tanggalSO: Date | string;
   namaCustomer?: string | null;
   totalSO: number | string;
+  metodePembayaran?: string | null;
   items: ItemCetakInvoice[];
   invoice?: InvoiceInfoCetak | null;
   status: string;
@@ -62,12 +67,16 @@ export default function SOActionButtons({
   tanggalSO,
   namaCustomer,
   totalSO,
+  metodePembayaran,
   items,
   invoice,
   status,
 }: SOActionButtonsProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [statusBayarAktif, setStatusBayarAktif] = useState<string>(
+    invoice?.statusBayar ?? "belum",
+  );
 
   const handleConfirm = async () => {
     const isSure = window.confirm(
@@ -107,7 +116,23 @@ export default function SOActionButtons({
     }
   };
 
-  const handleCetakInvoice = () => {
+  const handleCetakInvoice = async () => {
+    let statusBayarTerbaru = statusBayarAktif;
+
+    if (metodePembayaran === "cash" && invoice && statusBayarTerbaru !== "lunas") {
+      setIsLoading(true);
+      const res = await markCashInvoicePaidOnPrint(soId);
+      setIsLoading(false);
+
+      if (res.success && res.statusBayar === "lunas") {
+        statusBayarTerbaru = "lunas";
+        setStatusBayarAktif("lunas");
+        router.refresh();
+      } else if (!res.success) {
+        alert(res.error || "Gagal memperbarui status pembayaran invoice.");
+      }
+    }
+
     const safeItems = Array.isArray(items) ? items : [];
     const printWin = window.open("", "_blank", "width=900,height=700");
     if (!printWin) {
@@ -119,7 +144,7 @@ export default function SOActionButtons({
     const tglInv = invoice?.tanggal ? formatTanggalID(invoice.tanggal) : formatTanggalID(tanggalSO);
     const jatuhTempoInv = invoice?.jatuhTempo ? formatTanggalID(invoice.jatuhTempo) : "-";
     const nominalInv = toSafeNumber(invoice?.total ?? totalSO ?? 0);
-    const isLunas = invoice?.statusBayar === "lunas";
+    const isLunas = statusBayarTerbaru === "lunas";
     const statusBayarInv = isLunas ? "Lunas" : "Belum Lunas";
 
     const rowsHtml =
@@ -289,10 +314,11 @@ export default function SOActionButtons({
           <Button
             type="button"
             onClick={handleCetakInvoice}
+            disabled={isLoading}
             className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
           >
             <Printer className="h-4 w-4" />
-            Cetak Invoice
+            {isLoading ? "Memperbarui Status..." : "Cetak Invoice"}
           </Button>
         </>
       )}

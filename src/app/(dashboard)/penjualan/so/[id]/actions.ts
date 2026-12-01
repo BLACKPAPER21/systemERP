@@ -11,7 +11,6 @@ import { createJournalEntry } from "@/services/journal";
 import { generateDocNumber } from "@/services/numbering";
 import { logAudit } from "@/services/audit";
 
-// 1. Mengambil Detail Data Master, Item, & Invoice Terkait
 export async function getDetailSO(id: number) {
   try {
     const [so] = await db
@@ -22,6 +21,11 @@ export async function getDetailSO(id: number) {
         status: salesOrders.status,
         total: salesOrders.total,
         metodePembayaran: salesOrders.metodePembayaran,
+        uangDiterima: salesOrders.uangDiterima,
+        uangKembalian: salesOrders.uangKembalian,
+        bayarAwal: salesOrders.bayarAwal,
+        jumlahCicilan: salesOrders.jumlahCicilan,
+        tenggat: salesOrders.tenggat,
         namaCustomer: customers.nama,
         dibuatOleh: users.nama,
       })
@@ -72,13 +76,11 @@ export async function getDetailSO(id: number) {
   }
 }
 
-// 2. Fungsi Konfirmasi Pesanan (Update Status)
 export async function confirmSO(id: number) {
   try {
     const sesi = await requireRole(["owner", "sales"]);
 
     await db.transaction(async (tx) => {
-      // Baris dikunci agar dua klik bersamaan tidak sama-sama lolos (NF-9).
       const [so] = await tx
         .select({ id: salesOrders.id, status: salesOrders.status })
         .from(salesOrders)
@@ -122,23 +124,11 @@ export async function confirmSO(id: number) {
   }
 }
 
-/* 3. Posting invoice — satu transaksi, tiga modul (PRD §6.2, §9.6, AB-12).
- *
- * M4 tidak menulis stok maupun jurnal sendiri. Ia memanggil kontrak:
- *   recordStockOut (M3)     → memotong stok DAN mengembalikan hppTotal
- *   createJournalEntry (M5) → J3 pendapatan, J4 harga pokok
- *   generateDocNumber (M1)  → nomor invoice berurut, bukan acak
- *   logAudit (M1)           → jejak audit (NF-10)
- *
- * Semuanya berada dalam satu db.transaction: bila jurnal gagal, pemotongan
- * stok ikut dibatalkan — tidak ada stok berkurang tanpa jurnal (§9.6 catatan).
- */
 export async function generateInvoiceAndCutStock(soId: number) {
   try {
     const sesi = await requireRole(["owner", "sales"]);
 
     await db.transaction(async (tx) => {
-      // A. Kunci baris SO lalu validasi statusnya (NF-9 — cegah dobel posting).
       const [so] = await tx
         .select()
         .from(salesOrders)
@@ -162,7 +152,6 @@ export async function generateInvoiceAndCutStock(soId: number) {
         );
       }
 
-      // B. Ambil detail item.
       const items = await tx
         .select()
         .from(salesOrderItems)
@@ -170,8 +159,6 @@ export async function generateInvoiceAndCutStock(soId: number) {
       if (items.length === 0)
         throw new Error("Tidak ada item barang dalam pesanan ini.");
 
-      // C. Terbitkan baris invoice lebih dulu agar id-nya dapat dipakai
-      //    sebagai refId pergerakan stok maupun jurnal.
       const tanggal = new Date();
       const jatuhTempo = new Date(tanggal);
       jatuhTempo.setDate(jatuhTempo.getDate() + 30);
@@ -186,17 +173,13 @@ export async function generateInvoiceAndCutStock(soId: number) {
           tanggal: tanggal.toISOString().split("T")[0],
           jatuhTempo: jatuhTempo.toISOString().split("T")[0],
           total: so.total,
-          totalHpp: "0", // diisi di langkah E dari hasil recordStockOut
+          totalHpp: "0",
           status: "posted",
-          // statusBayar tetap "belum" — hanya M5 yang melunasi lewat
-          // markInvoicePaid() setelah pembayaran tercatat (§7.5).
         })
         .returning({ id: invoices.id });
 
       const invoiceId = invoice!.id;
 
-      // D. Potong stok lewat kontrak M3. HPP datang dari harga pokok
-      //    rata-rata yang sesungguhnya, bukan ditaksir dari harga jual.
       let totalHpp = 0;
       for (const item of items) {
         const [prod] = await tx
@@ -214,16 +197,17 @@ export async function generateInvoiceAndCutStock(soId: number) {
             refId: invoiceId,
             keterangan: `Invoice ${nomorInvoice}`,
           });
-          totalHpp += hppTotal;
+          totalHpp += Number(hppTotal || 0);
         } catch (galat) {
-          // Sebutkan nama produknya agar pesan stok kurang tetap bisa dibaca kasir.
           const pesan = galat instanceof Error ? galat.message : String(galat);
           throw new Error(`Produk "${prod.nama}": ${pesan}`);
         }
       }
 
-      // E. Jurnal J3 & J4 lewat kontrak M5 — selalu berpasangan (§9.6).
-      const totalJual = Number(so.total);
+      const totalJual = Number(so.total || 0);
+      if (totalJual <= 0) {
+        throw new Error("Total nilai Sales Order harus lebih besar dari 0 untuk memproses invoice.");
+      }
 
       const j3 = await createJournalEntry(tx, {
         tanggal,
@@ -237,28 +221,30 @@ export async function generateInvoiceAndCutStock(soId: number) {
         ],
       });
 
-      const j4 = await createJournalEntry(tx, {
-        tanggal,
-        keterangan: `Harga pokok penjualan ${nomorInvoice}`,
-        refType: "invoice_hpp",
-        refId: invoiceId,
-        userId: sesi.userId,
-        lines: [
-          { accountCode: "5-100", debit: totalHpp, kredit: 0 },
-          { accountCode: "1-300", debit: 0, kredit: totalHpp },
-        ],
-      });
+      let j4: { journalEntryId: number; nomor: string } | null = null;
+      if (totalHpp > 0) {
+        j4 = await createJournalEntry(tx, {
+          tanggal,
+          keterangan: `Harga pokok penjualan ${nomorInvoice}`,
+          refType: "invoice_hpp",
+          refId: invoiceId,
+          userId: sesi.userId,
+          lines: [
+            { accountCode: "5-100", debit: totalHpp, kredit: 0 },
+            { accountCode: "1-300", debit: 0, kredit: totalHpp },
+          ],
+        });
+      }
 
       await tx
         .update(invoices)
         .set({
           totalHpp: totalHpp.toFixed(2),
           journalEntryId: j3.journalEntryId,
-          journalEntryHppId: j4.journalEntryId,
+          journalEntryHppId: j4 ? j4.journalEntryId : null,
         })
         .where(eq(invoices.id, invoiceId));
 
-      // F. Tutup SO dan catat jejaknya.
       await tx
         .update(salesOrders)
         .set({ status: "invoiced" })
@@ -275,7 +261,7 @@ export async function generateInvoiceAndCutStock(soId: number) {
           total: totalJual,
           totalHpp,
           jurnalPendapatan: j3.nomor,
-          jurnalHpp: j4.nomor,
+          jurnalHpp: j4 ? j4.nomor : null,
         },
       });
     });
@@ -292,6 +278,81 @@ export async function generateInvoiceAndCutStock(soId: number) {
         error instanceof Error
           ? error.message
           : "Gagal memproses Invoice dan memotong stok.",
+    };
+  }
+}
+
+export async function markCashInvoicePaidOnPrint(soId: number) {
+  try {
+    const sesi = await requireRole(["owner", "sales", "keuangan"]);
+
+    let statusBayarHasil: "belum" | "lunas" = "belum";
+
+    await db.transaction(async (tx) => {
+      const [so] = await tx
+        .select({
+          id: salesOrders.id,
+          metodePembayaran: salesOrders.metodePembayaran,
+        })
+        .from(salesOrders)
+        .where(eq(salesOrders.id, soId));
+
+      if (!so) throw new Error("Sales Order tidak ditemukan.");
+
+      const [inv] = await tx
+        .select({
+          id: invoices.id,
+          nomor: invoices.nomor,
+          statusBayar: invoices.statusBayar,
+        })
+        .from(invoices)
+        .where(eq(invoices.soId, soId))
+        .orderBy(desc(invoices.id))
+        .limit(1);
+
+      if (!inv) {
+        statusBayarHasil = "belum";
+        return;
+      }
+
+      if (so.metodePembayaran === "cash" && inv.statusBayar !== "lunas") {
+        await tx
+          .update(invoices)
+          .set({ statusBayar: "lunas" })
+          .where(eq(invoices.id, inv.id));
+
+        await logAudit(tx, {
+          userId: sesi.userId,
+          aksi: "update",
+          entitas: "invoices",
+          entitasId: inv.id,
+          detail: {
+            nomor: inv.nomor,
+            soId,
+            metodePembayaran: "cash",
+            statusBayar: "lunas",
+            pemicu: "cetak_invoice",
+          },
+        });
+
+        statusBayarHasil = "lunas";
+      } else {
+        statusBayarHasil = inv.statusBayar === "lunas" ? "lunas" : "belum";
+      }
+    });
+
+    revalidatePath(`/penjualan/so/${soId}`);
+    revalidatePath(`/penjualan/so/invoice`);
+
+    return { success: true, statusBayar: statusBayarHasil };
+  } catch (error) {
+    console.error("Gagal memperbarui status bayar invoice cash:", error);
+    return {
+      success: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal memperbarui status pembayaran invoice.",
     };
   }
 }
