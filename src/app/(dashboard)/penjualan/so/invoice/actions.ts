@@ -4,9 +4,14 @@ import { db } from "@/db";
 import { invoices, salesOrders } from "@/db/schema/sales";
 import { customers } from "@/db/schema/master";
 import { desc, eq, sql } from "drizzle-orm";
+import { requireRole } from "@/lib/auth-guard";
 
 export async function getInvoices() {
   try {
+    // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
+    // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — invoice: Gudang tidak berhak).
+    await requireRole(["owner", "sales", "keuangan"]);
+
     // Mengambil daftar Invoice, join dengan SO untuk dapat ID Customer, lalu join ke Customer
     const data = await db
       .select({

@@ -3,9 +3,11 @@
 import { db } from "@/db";
 import { salesOrders, salesOrderItems } from "@/db/schema/sales";
 import { customers, products } from "@/db/schema/master";
-import { desc, eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guard";
+import { generateDocNumber } from "@/services/numbering";
+import { logAudit } from "@/services/audit";
 
 export interface CreateSOItemInput {
   productId: string | number;
@@ -31,6 +33,10 @@ export interface CreateSOPayload {
 
 export async function getFormOptions() {
   try {
+    // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
+    // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — buat SO: hanya Owner & Sales).
+    await requireRole(["owner", "sales"]);
+
     const listCustomer = await db
       .select({ id: customers.id, nama: customers.nama })
       .from(customers);
@@ -57,7 +63,7 @@ export async function getFormOptions() {
 
 export async function createSO(data: CreateSOPayload) {
   try {
-    await requireRole(["owner", "sales"]);
+    const sesi = await requireRole(["owner", "sales"]);
 
     const totalQtyPerProduk = new Map<number, number>();
     for (const item of data.items) {
@@ -128,6 +134,7 @@ export async function createSO(data: CreateSOPayload) {
     let nomorSO = "";
 
     await db.transaction(async (tx) => {
+Penjualan-Klp1-Progres-3
       const tanggalAcuan = data.tanggal ? new Date(data.tanggal) : new Date();
       const baseDate = Number.isNaN(tanggalAcuan.getTime()) ? new Date() : tanggalAcuan;
       const tahun = baseDate.getFullYear();
@@ -164,6 +171,9 @@ export async function createSO(data: CreateSOPayload) {
         nomorSO = `${prefix}${String(nextUrut).padStart(4, "0")}`;
       }
 
+      nomorSO = await generateDocNumber(tx, "SO");
+      main
+
       const [newSo] = await tx
         .insert(salesOrders)
         .values({
@@ -178,12 +188,12 @@ export async function createSO(data: CreateSOPayload) {
           jumlahCicilan,
           tenggat,
           bayarAwal: String(bayarAwal),
-          dibuatOleh: 1,
+          dibuatOleh: sesi.userId, // pembuat sesungguhnya, bukan dipaku ke id 1
         })
         .returning({ id: salesOrders.id });
 
       const itemsToInsert = data.items.map((item) => ({
-        soId: newSo.id,
+        soId: newSo!.id,
         productId: Number(item.productId),
         qty: String(item.qty),
         hargaSatuan: String(item.harga),
@@ -191,6 +201,14 @@ export async function createSO(data: CreateSOPayload) {
       }));
 
       await tx.insert(salesOrderItems).values(itemsToInsert);
+
+      await logAudit(tx, {
+        userId: sesi.userId,
+        aksi: "create",
+        entitas: "sales_orders",
+        entitasId: newSo!.id,
+        detail: { nomor: nomorSO, total: totalNilai, metode },
+      });
     });
 
     revalidatePath("/penjualan/so");

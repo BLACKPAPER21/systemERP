@@ -13,6 +13,10 @@ import { logAudit } from "@/services/audit";
 
 export async function getDetailSO(id: number) {
   try {
+    // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
+    // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — SO: L untuk keempat peran).
+    await requireRole(["owner", "gudang", "sales", "keuangan"]);
+
     const [so] = await db
       .select({
         id: salesOrders.id,
