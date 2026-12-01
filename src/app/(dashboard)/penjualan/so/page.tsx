@@ -1,3 +1,5 @@
+import { pageAccess } from "@/lib/auth-guard";
+import { AksesDitolak } from "@/components/shared/akses-ditolak";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +18,11 @@ export const metadata = {
 };
 
 export default async function PesananPenjualanPage() {
+  // §4.2 — SO boleh dilihat keempat peran. Penjaga di halaman tetap wajib:
+  // layout dan halaman dirender paralel, redirect di layout tidak menghentikannya.
+  const akses = await pageAccess(["owner", "gudang", "sales", "keuangan"]);
+  if (!akses.ok) return <AksesDitolak pesan={akses.pesan} />;
+
   const {
     data: pesanan,
     customers,

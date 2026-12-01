@@ -1,3 +1,5 @@
+import { pageAccess } from "@/lib/auth-guard";
+import { AksesDitolak } from "@/components/shared/akses-ditolak";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,6 +16,11 @@ export const metadata = {
 };
 
 export default async function DetailSOPage({ params }: { params: Promise<{ id: string }> }) {
+  // §4.2 — SO boleh dilihat keempat peran. Penjaga di halaman tetap wajib:
+  // layout dan halaman dirender paralel, redirect di layout tidak menghentikannya.
+  const akses = await pageAccess(["owner", "gudang", "sales", "keuangan"]);
+  if (!akses.ok) return <AksesDitolak pesan={akses.pesan} />;
+
   const resolvedParams = await params;
   const soId = parseInt(resolvedParams.id, 10);
 

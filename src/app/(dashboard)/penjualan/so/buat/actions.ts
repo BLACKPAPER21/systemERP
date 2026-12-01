@@ -32,6 +32,10 @@ export interface CreateSOPayload {
 // 1. Mengambil data dari Modul Master & Inventory
 export async function getFormOptions() {
   try {
+    // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
+    // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — buat SO: hanya Owner & Sales).
+    await requireRole(["owner", "sales"]);
+
     const listCustomer = await db
       .select({ id: customers.id, nama: customers.nama })
       .from(customers);
