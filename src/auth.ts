@@ -18,6 +18,11 @@ const skemaLogin = z.object({
 });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // Di luar Vercel, Auth.js v5 menolak setiap host kecuali diizinkan
+  // eksplisit — tanpa ini `npm start` (mode produksi) tidak bisa login sama
+  // sekali (UntrustedHost). Aman di sini: penyedia satu-satunya adalah
+  // kredensial, tidak ada URL callback OAuth yang bisa dibelokkan.
+  trustHost: true,
   // Galat sesi tidak perlu menumpahkan jejak tumpukan ke konsol (NF-7).
   // JWTSessionError sudah ditangani sesiSaatIni() di bawah.
   logger: {

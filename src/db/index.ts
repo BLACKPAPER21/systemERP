@@ -25,11 +25,26 @@ function poolSize(): number {
   }
 }
 
+/* Membuka koneksi baru ke Neon butuh TCP + TLS + autentikasi: ~2,7 detik
+ * dari Indonesia ke us-east-2, sementara satu query di koneksi yang sudah
+ * terbuka hanya ~0,3 detik. Bawaan `pg` menutup koneksi yang menganggur
+ * 10 detik, sehingga hampir setiap perpindahan halaman — pengguna membaca
+ * lebih lama dari itu — membayar ongkos membuka koneksi lagi.
+ *
+ * Koneksi dibiarkan hidup 5 menit, selaras dengan Neon yang menidurkan
+ * compute setelah 5 menit tanpa aktivitas. Pooler Neon (PgBouncer) sanggup
+ * menampung ribuan koneksi klien, jadi menahan 10 koneksi tidak membebani.
+ */
+const IDLE_MS = 5 * 60 * 1000;
+
 export const pool =
   globalForDb.pool ??
   new Pool({
     connectionString: process.env.DATABASE_URL,
     max: poolSize(),
+    idleTimeoutMillis: IDLE_MS,
+    // Cegah router/NAT memutus koneksi yang diam tanpa sepengetahuan pool.
+    keepAlive: true,
     ssl: process.env.DATABASE_URL?.includes("sslmode=require")
       ? { rejectUnauthorized: false }
       : undefined,
