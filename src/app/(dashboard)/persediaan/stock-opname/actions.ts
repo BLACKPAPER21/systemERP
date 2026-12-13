@@ -59,11 +59,11 @@ function hasilGagal(error: unknown, pesanDefault: string): AksiHasil {
 // 1. MEMBUAT DOKUMEN STOCK OPNAME
 // ======================================================
 
-export async function buatStockOpname(): Promise<AksiHasil> {
+export async function buatStockOpname(): Promise<AksiHasil & { id?: number }> {
   const sesi = await requireRole(["owner", "gudang"]);
 
   try {
-    await withTransaction(async (tx) => {
+    const id = await withTransaction(async (tx) => {
       const nomor = await generateDocNumber(tx, "OPN");
       const tanggal = new Date().toISOString().slice(0, 10);
 
@@ -84,12 +84,15 @@ export async function buatStockOpname(): Promise<AksiHasil> {
         entitasId: opname.id,
         detail: { nomor },
       });
+
+      return opname.id;
     });
 
     revalidatePath("/persediaan/stock-opname");
 
     return {
       ok: true,
+      id,
       pesan: "Dokumen Stock Opname berhasil dibuat.",
     };
   } catch (error) {
@@ -203,6 +206,59 @@ export async function catatStokFisik(
     };
   } catch (error) {
     return hasilGagal(error, "Gagal mencatat stok fisik.");
+  }
+}
+
+// ======================================================
+// 2b. MENGHAPUS BARIS HASIL HITUNG (selama masih draft)
+// ======================================================
+
+// Dibutuhkan untuk koreksi salah input, dan untuk menghitung ulang produk
+// yang stoknya berubah sejak dicatat (posting menolak baris seperti itu).
+export async function hapusItemOpname(input: unknown): Promise<AksiHasil> {
+  const sesi = await requireRole(["owner", "gudang"]);
+
+  const validasi = skemaIdOpname.safeParse({ id: input });
+  if (!validasi.success) {
+    return { ok: false, pesan: "ID baris tidak valid." };
+  }
+  const itemId = validasi.data.id;
+
+  try {
+    const opnameId = await withTransaction(async (tx) => {
+      const [item] = await tx
+        .select({ id: stockOpnameItems.id, opnameId: stockOpnameItems.opnameId, productId: stockOpnameItems.productId })
+        .from(stockOpnameItems)
+        .where(eq(stockOpnameItems.id, itemId));
+      if (!item) throw new Error("Baris hasil hitung tidak ditemukan.");
+
+      // Kunci dokumen agar tidak bersamaan dengan posting.
+      const [opname] = await tx
+        .select({ status: stockOpnames.status })
+        .from(stockOpnames)
+        .where(eq(stockOpnames.id, item.opnameId))
+        .for("update");
+      if (!opname || opname.status !== "draft") {
+        throw new Error("Dokumen sudah diposting dan tidak dapat diubah.");
+      }
+
+      await tx.delete(stockOpnameItems).where(eq(stockOpnameItems.id, itemId));
+
+      await logAudit(tx, {
+        userId: sesi.userId,
+        aksi: "update",
+        entitas: "stock_opname_items",
+        entitasId: item.opnameId,
+        detail: { hapusBaris: itemId, productId: item.productId },
+      });
+
+      return item.opnameId;
+    });
+
+    revalidatePath(`/persediaan/stock-opname/${opnameId}`);
+    return { ok: true, pesan: "Baris dihapus. Produk bisa dihitung ulang." };
+  } catch (error) {
+    return hasilGagal(error, "Gagal menghapus baris.");
   }
 }
 
