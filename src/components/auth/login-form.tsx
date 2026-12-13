@@ -39,15 +39,17 @@ export function LoginForm({
       });
       if (hasil?.error) {
         setGalat("Email atau kata sandi salah.");
+        setProses(false);
         return;
       }
       // Tujuan mengikuti peran (PRD §4.2) — peta lengkapnya di src/lib/rute.ts
       const sesi = await getSession();
+      // proses dibiarkan true: tombol tetap "Memproses..." sampai halaman
+      // tujuan terbuka, agar pengguna tidak mengira login gagal lalu klik ulang.
       router.push(ruteAwal(sesi?.user?.peran));
       router.refresh();
     } catch {
       setGalat("Gagal masuk — coba lagi.");
-    } finally {
       setProses(false);
     }
   }
