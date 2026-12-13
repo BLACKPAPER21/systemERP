@@ -41,6 +41,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { TombolTema } from "@/components/layout/tombol-tema";
 import { PERAN_LABEL, type PeranRute } from "@/lib/rute";
 
 type Peran = PeranRute;
@@ -242,7 +243,8 @@ export function AppShell({
               Halo, <span className="font-medium text-foreground">{nama.replace(/\s*\(.*\)$/, "")}</span>
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <TombolTema />
             {notifikasi}
             <Link
               href="/panduan"

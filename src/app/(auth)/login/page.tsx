@@ -7,6 +7,7 @@ import { BarChart3, Boxes, Receipt, ShieldCheck } from "lucide-react";
 
 import { sesiSaatIni } from "@/auth";
 import { LoginForm } from "@/components/auth/login-form";
+import { TombolTema } from "@/components/layout/tombol-tema";
 import { ruteAwal } from "@/lib/rute";
 
 // Kredensial demo dibuat oleh seed (PRD §9.6).
@@ -69,7 +70,10 @@ export default async function LoginPage() {
         </p>
       </section>
 
-      <section className="flex items-center justify-center p-6 sm:p-12">
+      <section className="relative flex items-center justify-center p-6 sm:p-12">
+        <div className="absolute right-4 top-4">
+          <TombolTema />
+        </div>
         <div className="w-full max-w-sm space-y-8">
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold tracking-tight">Masuk</h2>
