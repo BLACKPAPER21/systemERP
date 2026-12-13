@@ -211,7 +211,7 @@ export function SOTableClient({
     const headers = [
       "Nomor SO",
       "Tanggal",
-      "Customer",
+      "Pelanggan",
       "Total Nilai",
       "Total Bayar",
       "Daftar Bayar",
@@ -291,14 +291,14 @@ export function SOTableClient({
         </style>
       </head>
       <body>
-        <h2>Laporan Sales Order (SO)</h2>
+        <h2>Laporan Pesanan Penjualan</h2>
         <p>Dicetak pada: ${escapeHtml(new Date().toLocaleString("id-ID"))} &bull; Total baris: ${filteredData.length}</p>
         <table>
           <thead>
             <tr>
               <th>Nomor SO</th>
               <th>Tanggal</th>
-              <th>Customer</th>
+              <th>Pelanggan</th>
               <th>Total Nilai</th>
               <th>Daftar Bayar</th>
               <th>Sisa Piutang</th>
@@ -371,14 +371,14 @@ export function SOTableClient({
         </style>
       </head>
       <body>
-        <h2>Laporan Sales Order (SO)</h2>
+        <h2>Laporan Pesanan Penjualan</h2>
         <p>Tanggal cetak: ${escapeHtml(new Date().toLocaleString("id-ID"))} | Jumlah data: ${filteredData.length}</p>
         <table>
           <thead>
             <tr>
               <th>Nomor SO</th>
               <th>Tanggal</th>
-              <th>Customer</th>
+              <th>Pelanggan</th>
               <th>Total Nilai</th>
               <th>Daftar Bayar</th>
               <th>Sisa Piutang</th>
@@ -411,7 +411,7 @@ export function SOTableClient({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari Nomor SO, Customer, User..."
+              placeholder="Cari nomor SO, pelanggan, atau pembuat..."
               className="w-full pl-9 pr-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -541,7 +541,7 @@ export function SOTableClient({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-semibold text-gray-600">Customer</label>
+            <label className="block text-xs font-semibold text-gray-600">Pelanggan</label>
             <select
               value={customerFilter}
               onChange={(e) => setCustomerFilter(e.target.value)}
@@ -591,7 +591,7 @@ export function SOTableClient({
           </p>
           <p className="text-sm mt-1">
             {data.length === 0
-              ? 'Buat dokumen SO pertama dengan menekan tombol "Buat SO Baru" di pojok kanan atas.'
+              ? 'Buat dokumen SO pertama dengan menekan tombol "Buat Pesanan Baru" di pojok kanan atas.'
               : "Coba ubah atau reset kriteria filter kolom."}
           </p>
         </div>
@@ -603,7 +603,7 @@ export function SOTableClient({
                 <TableRow>
                   <TableHead>Nomor SO</TableHead>
                   <TableHead>Tanggal</TableHead>
-                  <TableHead>Customer</TableHead>
+                  <TableHead>Pelanggan</TableHead>
                   <TableHead>Total Nilai</TableHead>
                   <TableHead>Daftar Bayar</TableHead>
                   <TableHead>Sisa Piutang</TableHead>

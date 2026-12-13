@@ -63,7 +63,7 @@ export default async function BebanPage({
     <div className="space-y-4">
       <PageHeader
         judul="Beban Operasional"
-        deskripsi="Catat pengeluaran beban operasional; jurnal J6 terbentuk otomatis."
+        deskripsi="Catat pengeluaran seperti listrik, gaji, dan sewa. Pencatatan ke jurnal dilakukan otomatis."
         aksi={<BebanDialog />}
       />
 

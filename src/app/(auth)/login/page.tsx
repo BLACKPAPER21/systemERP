@@ -1,18 +1,27 @@
 /* Halaman masuk — milik M1 (PRD §5.1, NF-2).
- * Menampilkan daftar kredensial demo (seed) agar dosen/pengguna bisa masuk.
+ * Akun contoh (seed) ditampilkan sebagai tombol yang mengisi form, agar
+ * dosen/penguji bisa mencoba tiap peran tanpa mengetik.
  */
 import { redirect } from "next/navigation";
+import { BarChart3, Boxes, Receipt, ShieldCheck } from "lucide-react";
 
 import { sesiSaatIni } from "@/auth";
 import { LoginForm } from "@/components/auth/login-form";
 import { ruteAwal } from "@/lib/rute";
 
-// Kredensial demo dibuat oleh seed (PRD §9.6) — ditampilkan di halaman masuk.
+// Kredensial demo dibuat oleh seed (PRD §9.6).
 const DEMO = [
-  { peran: "Owner", email: "owner@demo.id" },
+  { peran: "Pemilik", email: "owner@demo.id" },
   { peran: "Staf Gudang", email: "gudang@demo.id" },
   { peran: "Kasir / Sales", email: "sales@demo.id" },
   { peran: "Staf Keuangan", email: "keuangan@demo.id" },
+];
+
+const FITUR = [
+  { icon: Receipt, teks: "Penjualan, invoice, dan piutang dalam satu alur" },
+  { icon: Boxes, teks: "Stok otomatis bertambah dan berkurang" },
+  { icon: BarChart3, teks: "Laporan laba rugi & neraca langsung jadi" },
+  { icon: ShieldCheck, teks: "Akses sesuai peran tiap karyawan" },
 ];
 
 export default async function LoginPage() {
@@ -24,29 +33,53 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/40 p-6">
-      <div className="w-full max-w-md space-y-6">
-        <div className="space-y-1 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">SystemERP</h1>
-          <p className="text-sm text-muted-foreground">
-            Sistem ERP Terintegrasi untuk UMKM Retail/Distribusi
-          </p>
+    <main className="grid min-h-screen lg:grid-cols-2">
+      <section className="relative hidden overflow-hidden bg-sidebar p-12 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-sidebar-primary/30 blur-3xl"
+        />
+        <div className="relative flex items-center gap-3">
+          <span className="grid h-10 w-10 place-items-center rounded-lg bg-sidebar-primary font-bold text-sidebar-primary-foreground">
+            SE
+          </span>
+          <span className="text-lg font-semibold text-sidebar-accent-foreground">SystemERP</span>
         </div>
-
-        <LoginForm />
-
-        <div className="rounded-lg border bg-card p-4 text-sm">
-          <p className="mb-2 font-medium">Akun demo (kata sandi: demo123)</p>
-          <ul className="space-y-1 text-muted-foreground">
-            {DEMO.map((d) => (
-              <li key={d.email} className="flex justify-between gap-4">
-                <span>{d.peran}</span>
-                <code className="text-xs">{d.email}</code>
+        <div className="relative max-w-md">
+          <h1 className="text-3xl font-semibold leading-tight text-sidebar-accent-foreground">
+            Kelola toko dan gudang tanpa ribet.
+          </h1>
+          <p className="mt-3 text-sidebar-foreground/80">
+            Pembelian, stok, penjualan, dan keuangan UMKM saling terhubung —
+            catat sekali, semua laporan ikut diperbarui.
+          </p>
+          <ul className="mt-8 space-y-3">
+            {FITUR.map((f) => (
+              <li key={f.teks} className="flex items-center gap-3 text-sm">
+                <span className="grid h-8 w-8 place-items-center rounded-md bg-sidebar-accent">
+                  <f.icon className="h-4 w-4 text-sidebar-primary" aria-hidden />
+                </span>
+                {f.teks}
               </li>
             ))}
           </ul>
         </div>
-      </div>
+        <p className="relative text-xs text-sidebar-foreground/50">
+          Sistem ERP Terintegrasi untuk UMKM Retail & Distribusi
+        </p>
+      </section>
+
+      <section className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-sm space-y-8">
+          <div className="space-y-1">
+            <h2 className="text-2xl font-semibold tracking-tight">Masuk</h2>
+            <p className="text-sm text-muted-foreground">
+              Gunakan email dan kata sandi yang diberikan pemilik usaha.
+            </p>
+          </div>
+          <LoginForm akunDemo={DEMO} sandiDemo="demo123" />
+        </div>
+      </section>
     </main>
   );
 }

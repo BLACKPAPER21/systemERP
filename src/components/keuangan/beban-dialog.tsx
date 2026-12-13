@@ -35,7 +35,7 @@ export function BebanDialog() {
         open={open}
         onOpenChange={setOpen}
         judul="Catat Beban Operasional"
-        deskripsi="Jurnal J6 akan terbentuk otomatis: D Beban Operasional / K Kas & Bank"
+        deskripsi="Jurnal otomatis: Beban Operasional bertambah, Kas & Bank berkurang."
         galat={galat}
         proses={proses}
         onSubmit={onSubmit}

@@ -219,7 +219,7 @@ export default async function LaporanPage() {
 
       {/* Referensi skenario demo */}
       <div className="rounded-lg border bg-muted/30 p-4">
-        <h3 className="text-sm font-semibold mb-2">📊 Panduan Verifikasi Angka Demo (PRD §13.1)</h3>
+        <h3 className="text-sm font-semibold mb-2">📊 Panduan Verifikasi Angka Demo</h3>
         <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
           <div><span className="font-medium text-foreground">Stok akhir:</span> 6 unit (10 masuk − 4 keluar)</div>
           <div><span className="font-medium text-foreground">Nilai persediaan:</span> Rp 300.000 (6 × Rp 50.000)</div>
