@@ -298,16 +298,6 @@ export default async function LaporanPage({
         </Kartu>
       </div>
 
-      {/* Angka acuan skenario uji PRD §13 — untuk dosen/penguji, disembunyikan secara bawaan. */}
-      <details className="rounded-xl border bg-card p-4 text-sm print:hidden">
-        <summary className="cursor-pointer font-medium text-muted-foreground">Angka acuan skenario uji (untuk penguji)</summary>
-        <ul className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-          <li><span className="font-medium text-foreground">Stok akhir:</span> 6 unit (10 masuk − 4 keluar)</li>
-          <li><span className="font-medium text-foreground">Nilai persediaan:</span> Rp 300.000 (6 × Rp 50.000)</li>
-          <li><span className="font-medium text-foreground">Laba kotor:</span> Rp 120.000 (320.000 − 200.000)</li>
-          <li><span className="font-medium text-foreground">Saldo kas:</span> Rp 820.000 (1jt modal + 320rb terima − 500rb bayar)</li>
-        </ul>
-      </details>
     </div>
   );
 }
