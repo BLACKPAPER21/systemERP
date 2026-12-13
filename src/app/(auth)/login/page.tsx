@@ -7,6 +7,7 @@ import { BarChart3, Boxes, Receipt, ShieldCheck } from "lucide-react";
 
 import { sesiSaatIni } from "@/auth";
 import { LoginForm } from "@/components/auth/login-form";
+import { LogoMark, LogoTeks } from "@/components/layout/logo";
 import { TombolTema } from "@/components/layout/tombol-tema";
 import { ruteAwal } from "@/lib/rute";
 
@@ -41,10 +42,8 @@ export default async function LoginPage() {
           className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-sidebar-primary/30 blur-3xl"
         />
         <div className="relative flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-lg bg-sidebar-primary font-bold text-sidebar-primary-foreground">
-            SE
-          </span>
-          <span className="text-lg font-semibold text-sidebar-accent-foreground">SystemERP</span>
+          <LogoMark className="h-10 w-10" />
+          <LogoTeks className="text-lg text-sidebar-accent-foreground" />
         </div>
         <div className="relative max-w-md">
           <h1 className="text-3xl font-semibold leading-tight text-sidebar-accent-foreground">
@@ -75,6 +74,10 @@ export default async function LoginPage() {
           <TombolTema />
         </div>
         <div className="w-full max-w-sm space-y-8">
+          <div className="flex items-center gap-3 lg:hidden">
+            <LogoMark className="h-10 w-10" />
+            <LogoTeks className="text-lg [&>span]:text-primary" />
+          </div>
           <div className="space-y-1">
             <h2 className="text-2xl font-semibold tracking-tight">Masuk</h2>
             <p className="text-sm text-muted-foreground">

@@ -41,6 +41,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { LogoMark, LogoTeks } from "./logo";
 import { TombolTema } from "@/components/layout/tombol-tema";
 import { PERAN_LABEL, type PeranRute } from "@/lib/rute";
 
@@ -152,11 +153,9 @@ function Navigasi({ peran, onPilih }: { peran: Peran; onPilih?: () => void }) {
 function Merek() {
   return (
     <Link href="/panduan" className="flex items-center gap-3 px-5 py-5">
-      <span className="grid h-9 w-9 place-items-center rounded-lg bg-sidebar-primary text-sm font-bold text-sidebar-primary-foreground">
-        SE
-      </span>
+      <LogoMark />
       <span>
-        <span className="block text-sm font-semibold text-sidebar-accent-foreground">SystemERP</span>
+        <LogoTeks className="block text-sm text-sidebar-accent-foreground" />
         <span className="block text-xs text-sidebar-foreground/60">UMKM Retail & Distribusi</span>
       </span>
     </Link>

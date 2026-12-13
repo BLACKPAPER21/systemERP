@@ -77,9 +77,9 @@ const ALUR: { judul: string; ringkas: string; langkah: Langkah[] }[] = [
     judul: "Menghitung stok fisik (stock opname)",
     ringkas: "Menyamakan stok di sistem dengan jumlah barang di rak.",
     langkah: [
-      { judul: "Buat dokumen opname", isi: "Sistem menyalin stok saat ini sebagai acuan.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname/baru" },
-      { judul: "Isi hasil hitungan", isi: "Masukkan jumlah barang yang benar-benar ada untuk tiap produk.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname" },
-      { judul: "Posting", isi: "Selisih otomatis disesuaikan ke stok dan tercatat di kartu stok sebagai penyesuaian.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname" },
+      { judul: "Buat dokumen opname", isi: "Dokumen baru langsung terbuka. Stok di sistem belum berubah selama masih Draft.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname/baru" },
+      { judul: "Catat hasil hitungan", isi: "Pilih produk dan isi jumlah fisiknya; selisih dengan sistem langsung terlihat. Salah input? Hapus barisnya lalu catat ulang.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname" },
+      { judul: "Posting", isi: "Stok produk yang berselisih disesuaikan dan tercatat di kartu stok sebagai penyesuaian.", oleh: "Pemilik / Staf Gudang", href: "/persediaan/stock-opname" },
     ],
   },
   {
@@ -100,6 +100,7 @@ const ISTILAH: [string, string][] = [
   ["GRN", "Goods Receipt — bukti penerimaan barang dari supplier."],
   ["SO", "Sales Order — pesanan penjualan dari pelanggan."],
   ["HPP", "Harga pokok penjualan — modal rata-rata dari barang yang terjual."],
+  ["Tema terang / gelap", "Tekan ikon bulan / matahari di kanan atas. Pilihan tersimpan di browser ini."],
 ];
 
 export default async function PanduanPage() {

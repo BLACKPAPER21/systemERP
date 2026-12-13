@@ -30,13 +30,46 @@ export function TombolTema() {
     };
   }, []);
 
-  function ganti() {
+  function terapkan() {
     const gelap = document.documentElement.classList.toggle("dark");
     try {
       localStorage.setItem(KUNCI_TEMA, gelap ? "gelap" : "terang");
     } catch {
       // localStorage bisa diblokir (mode privat); tema tetap berlaku untuk sesi ini.
     }
+  }
+
+  // Pergantian halus: lingkaran tema baru melebar dari tombol (View Transitions).
+  // Browser tanpa API itu memakai transisi warna CSS (.tema-transisi di globals.css).
+  function ganti(e: React.MouseEvent<HTMLButtonElement>) {
+    const html = document.documentElement;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      terapkan();
+      return;
+    }
+    if (!document.startViewTransition) {
+      html.classList.add("tema-transisi");
+      terapkan();
+      setTimeout(() => html.classList.remove("tema-transisi"), 400);
+      return;
+    }
+
+    const kotak = e.currentTarget.getBoundingClientRect();
+    const x = kotak.left + kotak.width / 2;
+    const y = kotak.top + kotak.height / 2;
+    const jari = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+
+    const transisi = document.startViewTransition(terapkan);
+    transisi.ready
+      .then(() => {
+        html.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${jari}px at ${x}px ${y}px)`] },
+          { duration: 550, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      })
+      .catch(() => {
+        // Transisi dibatalkan (mis. klik beruntun); tema tetap sudah berganti.
+      });
   }
 
   return (
@@ -47,8 +80,8 @@ export function TombolTema() {
       title="Ganti tema terang/gelap"
       className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
-      <Moon className="h-[18px] w-[18px] dark:hidden" aria-hidden />
-      <Sun className="hidden h-[18px] w-[18px] dark:block" aria-hidden />
+      <Moon className="h-[18px] w-[18px] animate-in spin-in-90 fade-in duration-300 dark:hidden" aria-hidden />
+      <Sun className="hidden h-[18px] w-[18px] animate-in spin-in-90 fade-in duration-300 dark:block" aria-hidden />
     </button>
   );
 }
