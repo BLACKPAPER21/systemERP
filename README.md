@@ -1,20 +1,21 @@
 # SystemERP — Sistem ERP Terintegrasi untuk UMKM Retail/Distribusi
 
-Enam modul, satu basis data, dikerjakan enam kelompok secara paralel.
-Sumber kebenaran: `docs/PRD.md`.
+Enam modul, satu basis data. Awalnya dikerjakan enam kelompok secara paralel
+(lihat [Kontribusi](#kontribusi)); kini seluruh modul dipelihara oleh satu
+pengembang. Sumber kebenaran: `docs/PRD.md`.
 
 ## Status modul
 
-| Modul | Lingkup | Kelompok | Status |
-|:-----:|---------|----------|--------|
-| **M1** | Master data, RBAC, log audit, layanan bersama | BLACKPAPER21 | **Di `main`** |
-| **M2** | Pembelian — PO, penerimaan barang (GRN), dan hutang | [musaytir](https://github.com/musaytir) | **Tersedia pada versi ini** — lihat [panduan M2](docs/M2-PEMBELIAN.md) |
-| **M3** | Persediaan — kartu stok, opname, HPP rata-rata | — | Belum lengkap; `recordStockIn` sudah tersedia untuk M2, layanan lainnya masih stub |
-| **M4** | Penjualan — SO & invoicing | ianfjrianto | **Di `main`** — lihat [catatan integrasi](#catatan-integrasi-yang-masih-terbuka) |
-| **M5** | Keuangan — jurnal, buku besar, beban, laporan, pembayaran | ur-ran | **Di `main`** (`docs/M5-KEUANGAN.md`) |
-| **M6** | Dashboard manajerial & penelusuran jurnal | NejadProgram | **Di `main`** |
+| Modul | Lingkup | Status |
+|:-----:|---------|--------|
+| **M1** | Master data, RBAC, log audit, layanan bersama | Berjalan |
+| **M2** | Pembelian — PO, penerimaan barang (GRN), dan hutang | Berjalan — lihat [panduan M2](docs/M2-PEMBELIAN.md) |
+| **M3** | Persediaan — kartu stok, saldo stok, peringatan stok, stock opname, HPP rata-rata | Berjalan |
+| **M4** | Penjualan — SO, invoice, penjualan tunai dan utang (DP + cicilan) | Berjalan — lihat [catatan terbuka](#catatan-terbuka) |
+| **M5** | Keuangan — jurnal, buku besar, beban, laporan, pembayaran | Berjalan (`docs/M5-KEUANGAN.md`) |
+| **M6** | Dashboard manajerial & penelusuran jurnal | Berjalan |
 
-Menu **Pesanan Pembelian**, **Penerimaan Barang**, dan **Hutang Supplier** sudah tersedia. Halaman **Kartu Stok** M3 belum tersedia.
+Panduan pengguna untuk semua peran: halaman `/panduan` dan `docs/PANDUAN-PENGGUNA.md`.
 
 ## Modul M2 — Pembelian
 
@@ -39,6 +40,8 @@ Panduan alur penggunaan, hak akses, konfigurasi, dan pengujian tersedia di
 
 ## Kontribusi
 
+Pembagian modul pada tahap awal pengerjaan:
+
 | Kontributor | Modul |
 |-------------|-------|
 | [BLACKPAPER21](https://github.com/BLACKPAPER21) | M1 — Master data dan layanan bersama |
@@ -60,9 +63,6 @@ Panduan alur penggunaan, hak akses, konfigurasi, dan pengujian tersedia di
 | Autentikasi | Auth.js credentials — `next-auth@5.0.0-beta.32` (kombinasi stabil yang didukung Next 16; versi pra-v5 tidak mendukung Next 16) |
 | Lain-lain | bcryptjs (hash sandi — NF-1), recharts (siap pakai untuk M6/M5), lucide-react + clsx/tailwind-merge/cva (dependensi standar shadcn/ui), tw-animate-css (animasi Tailwind 4), tsx + dotenv (menjalankan seed/migrasi) |
 
-> **Catatan dependensi** — daftar `package.json` sudah final di tahap ini supaya
-> kelima kelompok lain tidak perlu menyentuh `package.json`.
-
 ## Setup lokal
 
 Salin `.env.example` menjadi `.env.local`, lalu isi:
@@ -82,7 +82,19 @@ npm run dev      # buka http://localhost:3000
 > **Peringatan:** `db:seed` menjalankan `TRUNCATE ... CASCADE` dan menghapus data seluruh modul. Jangan jalankan pada database yang berisi data penting. Cadangkan database sebelum perubahan skema.
 
 Skrip tersedia: `dev`, `db:local`, `build`, `start`, `db:generate`, `db:push`,
-`db:seed`.
+`db:seed`, `uji:posting`.
+
+Setelah mengubah skema di `src/db/schema/`, jalankan `npm run db:push` ke setiap
+database yang dipakai (Neon dan lokal). Aplikasi akan gagal saat menulis ke
+kolom yang belum ada.
+
+### Akses dari perangkat lain di jaringan
+
+`next dev` memblokir aset `/_next/*` bagi alamat yang tidak terdaftar, sehingga
+JavaScript tidak termuat dan form login hanya memuat ulang halaman. Bila
+membuka aplikasi lewat IP LAN (misalnya `http://192.168.x.x:3000`), tambahkan
+IP tersebut ke `allowedDevOrigins` di `next.config.ts` lalu jalankan ulang
+`npm run dev`. Akses lewat `http://localhost:3000` tidak terdampak.
 
 ### Tanpa Neon — PostgreSQL lokal di dalam proses
 
@@ -141,13 +153,16 @@ tidak cukup.
 | `/penjualan/so/buat` | M4 | owner, sales |
 | `/penjualan/so/[id]` — detail & konfirmasi SO | M4 | keempat peran (lihat) |
 | `/penjualan/so/invoice` — faktur penjualan | M4 | owner, sales, keuangan |
+| `/persediaan/kartu-stok`, `/saldo-stok`, `/peringatan-stok` | M3 | keempat peran (lihat) |
+| `/persediaan/stock-opname` — daftar, detail, buat | M3 | owner, gudang |
 | `/keuangan/jurnal`, `/buku-besar`, `/beban`, `/laporan`, `/pembayaran` | M5 | owner, keuangan |
+| `/panduan` — panduan pengguna | — | keempat peran |
 | `/login` | M1 | publik |
 
 Tanpa sesi, `/` membalas 307 ke `/login` — penjagaan ada di
 `(dashboard)/layout.tsx` (NF-2), bukan di halaman root.
 
-## Layanan bersama yang sudah tersedia (milik M1)
+## Layanan bersama
 
 | Berkas | Isi | Dipakai |
 |--------|-----|---------|
@@ -160,25 +175,37 @@ Tanpa sesi, `/` membalas 307 ke `/login` — penjagaan ada di
 
 ## Kontrak antarmodul
 
-- **§7.2 — `src/services/stock.ts`** (milik M3): `recordStockIn`, `recordStockOut`,
-  `getAvailableStock`. `recordStockIn` telah dilengkapi untuk transaksi GRN M2; `recordStockOut` dan `getAvailableStock` masih **stub** dan menunggu M3. Tanda tangan tidak boleh diubah sepihak.
-- **§7.3 — `src/services/journal.ts`** (milik M5): `createJournalEntry`
-  **implementasi penuh** (validasi keseimbangan, translate kode akun, nomor `JV`,
-  tulis `journal_entries` + `journal_lines`). **Satu-satunya jalur tulis jurnal** —
-  seed J0 pun melalui fungsi ini (aturan K-2). M5 juga menambahkan
-  `src/services/payment.ts` untuk pembayaran masuk/keluar dan beban.
-- **§7.5** — penandaan pelunasan: `markGoodsReceiptPaid` (M2) dan
-  `markInvoicePaid` (M4) dipanggil M5; untuk GRN, M5 kini menggunakan fungsi M2. Penandaan invoice masih menjadi pekerjaan integrasi M4/M5.
+- **§7.2 — `src/services/stock.ts`**: `recordStockIn` (GRN), `recordStockOut`
+  (invoice; menghitung HPP dari harga pokok rata-rata), dan `getAvailableStock`.
+  Semuanya sudah diimplementasikan dan mencatat `stock_movements`.
+- **§7.3 — `src/services/journal.ts`**: `createJournalEntry` memvalidasi
+  keseimbangan, menerjemahkan kode akun, memberi nomor `JV`, dan menulis
+  `journal_entries` + `journal_lines`. **Satu-satunya jalur tulis jurnal**;
+  seed J0 pun melalui fungsi ini (aturan K-2).
+- **§7.5 — `src/services/payment.ts`**: `bayarKeSuplier` (J2, memanggil
+  `markGoodsReceiptPaid`) dan `terimaFromPelanggan` (J5, memanggil
+  `markInvoicePaid`). Penerimaan dari pelanggan boleh sebagian (DP/cicilan),
+  asal tidak melebihi sisa piutang; invoice menjadi lunas saat sisanya habis.
+  `sisaPiutangSql` adalah rumus sisa piutang yang dipakai halaman Pembayaran
+  dan dashboard.
+
+### Alur penjualan
+
+| Langkah | Fungsi | Jurnal |
+|---------|--------|--------|
+| Invoice dibuat dari SO berstatus *confirmed* | `generateInvoiceAndCutStock` | J3 D Piutang / K Penjualan; J4 D HPP / K Persediaan |
+| SO utang dengan DP (`bayar_awal`) | DP dicatat sebagai penerimaan pertama saat invoice dibuat | J5 D Kas / K Piutang sebesar DP |
+| Invoice tunai dicetak | `markCashInvoicePaidOnPrint` → `terimaFromPelanggan` | J5 D Kas / K Piutang sebesar total |
+| Cicilan / pelunasan utang | halaman `/keuangan/pembayaran` → `terimaFromPelanggan` | J5 D Kas / K Piutang sebesar pembayaran |
 
 ### Aturan K-2 (dipertajam)
 
-Segala penulisan (`insert`/`update`/`delete`/`truncate`/SQL kasar) ke **tabel
-milik modul lain** atau **kolom milik modul lain** dilarang:
+Tabel dan kolom berikut hanya boleh ditulis lewat fungsi layanannya, bukan
+dengan `insert`/`update`/`delete`/SQL kasar langsung dari halaman atau aksi:
 
-- `products.stok_saat_ini` & `products.harga_pokok_rata_rata` kelola M3 —
-  semua tulis lewat `recordStockIn/Out`. Form master produk M1 tidak memiliki
-  input untuk keduanya (§8.2) dan modul lain juga tidak boleh menyentuhnya
-  secara langsung.
+- `products.stok_saat_ini` & `products.harga_pokok_rata_rata` — semua tulis
+  lewat `recordStockIn/Out`. Form master produk tidak memiliki input untuk
+  keduanya (§8.2).
 - `goods_receipts.status_bayar` hanya diubah lewat `markGoodsReceiptPaid()`;
   `invoices.status_bayar` hanya lewat `markInvoicePaid()` (§7.5).
 - `stock_movements` dan `journal_lines` hanya lewat fungsi layanan pemiliknya
@@ -186,41 +213,34 @@ milik modul lain** atau **kolom milik modul lain** dilarang:
 - Baca (`SELECT`) ke tabel mana pun bebas (K-1), melalui query berparameter
   Drizzle (NF-5).
 
-### Wilayah berkas per modul (PRD §11.3)
-
-Setiap kelompok hanya menyunting berkas di wilayahnya sendiri: skema milik
-`src/db/schema/<modul>.ts`, halaman di `src/app/(dashboard)/<modul>/`, komponen
-di `src/components/<modul>/`, validasi Zod di `src/lib/validations/<modul>.ts`.
-Layout `(dashboard)/layout.tsx` memuat menu sebagai **satu baris per modul** —
-sunting baris milik kelompok Anda saja.
-
 ### Migrasi
 
-`drizzle-kit generate`/`push` dijalankan **hanya oleh M1** pada titik
-sinkronisasi (§12.3) — berkas migrasi ada di `drizzle/`. Modul lain cukup
-menjalankan `npm run db:push` ketika migrasi baru diumumkan.
+Berkas migrasi ada di `drizzle/`. Setelah skema berubah, jalankan
+`npm run db:push` ke setiap database (Neon dan lokal) dan cadangkan database
+produksi terlebih dahulu.
 
-## Catatan integrasi yang masih terbuka
+## Pengujian
 
-M4 sudah berada di `main` agar kelompok lain tidak terblokir, tetapi belum
-memakai kontrak antarmodul. Semuanya lolos `build` dan `tsc`, jadi tidak
-tertangkap pemeriksaan otomatis — perbaikan menjadi tugas kelompok M4:
+Semua uji di bawah menulis ke database, jadi perhatikan kolom "Database".
 
-| # | Masalah | Akibat | Perbaikan |
-|:-:|---------|--------|-----------|
-| 1 | `generateInvoiceAndCutStock` tidak memanggil `createJournalEntry`; `invoices.journal_entry_id` dan `journal_entry_hpp_id` dibiarkan `NULL` | Invoice berstatus `posted` tanpa J3 (piutang) dan J4 (HPP) — buku besar serta laporan M5 tidak melihat penjualan, padahal dashboard M6 sudah menampilkan piutangnya | Terbitkan jurnal lewat `createJournalEntry` di dalam transaksi yang sama (§7.3) |
-| 2 | Stok dipotong dengan `UPDATE products.stok_saat_ini` langsung | Melanggar aturan K-2; tidak ada baris `stock_movements`, sehingga Kartu Stok M3 tidak mencatat penjualan | Panggil `recordStockOut` (§7.2) — menunggu M3 mengganti stub |
-| 3 | Nomor SO/invoice dibuat dengan `Math.random()` 4 digit | Kolom `nomor` **unique**; tabrakan membuat pembuatan SO gagal | Pakai `generateDocNumber(tx, prefix)` milik M1 |
-| 4 | `createSO` belum memakai validasi Zod, dan HPP masih memakai perkiraan "70% harga jual" | Masukan tak tervalidasi di batas kepercayaan (melanggar NF-4); nilai HPP tidak dapat dipertanggungjawabkan | Buat `src/lib/validations/penjualan.ts` dan ambil HPP dari `harga_pokok_rata_rata` milik M3 |
+| Perintah | Yang diuji | Database |
+|----------|------------|----------|
+| `npm run uji:posting` | Invoice → stok keluar → HPP → jurnal J3/J4 | Mana saja — selalu di-rollback |
+| `node --env-file=.env.local --import tsx tests/penjualan.ts` | Penjualan tunai; penjualan utang dengan DP dan cicilan; Piutang buku besar = sisa piutang invoice | Mana saja — selalu di-rollback |
+| `M2_TEST_DATABASE_RESET_OK=yes node --import tsx tests/m2-integration.ts` | PO → GRN → stok/HPP → jurnal → bayar supplier | **Hanya database uji** yang baru di-seed (mis. `npm run db:local`); datanya tertinggal permanen |
 
-Penjaga peran NF-3 untuk M4 **sudah dipasang** saat penggabungan (halaman buat
-SO dan halaman invoice, serta `createSO`, `confirmSO`,
-`generateInvoiceAndCutStock`) mengikuti matriks akses PRD §4.2.
+## Catatan terbuka
+
+| # | Hal | Akibat | Saran |
+|:-:|-----|--------|-------|
+| 1 | `createSO` belum memakai validasi Zod | Masukan dari form tidak divalidasi di sisi server (NF-4) | Buat `src/lib/validations/penjualan.ts` seperti modul lain |
+| 2 | DP SO utang dibukukan pada tanggal invoice, bukan tanggal SO | Bila SO utang tidak pernah dibuatkan invoice, DP-nya tidak tercatat di Kas | Tambah akun "Uang Muka Penjualan" (liabilitas) dan bukukan DP saat SO dibuat |
 
 ## Struktur direktori
 
 Lihat `docs/PRD.md` §11.3 — diikuti persis, di antaranya:
-`src/app/(auth)/login`, `src/app/(dashboard)/**`, `src/components/ui` (shadcn,
-milik M1), `src/db/schema/{master,purchasing,inventory,sales,finance}.ts`,
-`src/services/{numbering,audit,stock,journal}.ts`, `src/lib/auth-guard.ts`,
-`src/lib/format.ts`, dan folder migrasi `drizzle/`.
+`src/app/(auth)/login`, `src/app/(dashboard)/**`, `src/components/ui` (shadcn),
+`src/db/schema/{master,purchasing,inventory,sales,finance}.ts`,
+`src/services/{numbering,audit,stock,journal,payment,purchasing}.ts`,
+`src/lib/auth-guard.ts`, `src/lib/format.ts`, `src/lib/validations/`,
+`tests/`, dan folder migrasi `drizzle/`.
