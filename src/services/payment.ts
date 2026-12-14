@@ -178,7 +178,9 @@ export async function terimaFromPelanggan(
     })
     .from(invoices)
     .where(eq(invoices.id, input.invoiceId))
-    .limit(1);
+    .limit(1)
+    // Kunci baris: dua pelunasan bersamaan tidak boleh sama-sama lolos cek "lunas".
+    .for("update");
 
   const inv = rows[0];
   if (!inv) throw new Error("Invoice tidak ditemukan.");
