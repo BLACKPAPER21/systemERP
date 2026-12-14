@@ -28,6 +28,7 @@ export const skemaGRN = z.object({
 export type InputPO = z.input<typeof skemaPO>;
 export type InputGRN = z.input<typeof skemaGRN>;
 export const skemaId = id;
+export const skemaTanggal = tanggal;
 
 // Perhitungan rupiah dan kuantitas dalam satuan 0,01 agar pembulatan konsisten.
 export function keSeratusan(value: string): bigint {
