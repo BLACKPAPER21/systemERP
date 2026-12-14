@@ -44,7 +44,7 @@ export function PembayaranMasukDialog({ invoice }: { invoice: InvoiceItem }) {
         open={open}
         onOpenChange={setOpen}
         judul="Terima Pembayaran Pelanggan"
-        deskripsi={`Melunasi piutang invoice ${invoice.nomor} — ${invoice.namaPelanggan}`}
+        deskripsi={`Penerimaan piutang invoice ${invoice.nomor} — ${invoice.namaPelanggan}`}
         galat={galat}
         proses={proses}
         onSubmit={onSubmit}
@@ -58,11 +58,12 @@ export function PembayaranMasukDialog({ invoice }: { invoice: InvoiceItem }) {
             type="number"
             step="0.01"
             defaultValue={invoice.total}
-            readOnly
-            className="bg-muted"
+            min="0.01"
+            max={invoice.total}
+            required
           />
           <p className="text-xs text-muted-foreground">
-            Total tagihan: <strong>{formatRupiah(invoice.total)}</strong> — pelunasan penuh
+            Sisa piutang: <strong>{formatRupiah(invoice.total)}</strong> — boleh dibayar sebagian (cicilan)
           </p>
         </div>
         <div className="space-y-2">

@@ -82,6 +82,7 @@ import {
 import { pageAccess, type Peran } from "@/lib/auth-guard";
 import { formatAngka, formatRupiah, formatTanggal } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { sisaPiutangSql } from "@/services/payment";
 
 import { EksporDashboard } from "./_m6/ekspor-dashboard";
 import { GrafikArus, type TitikGrafik } from "./_m6/grafik-arus";
@@ -391,7 +392,7 @@ export default async function DashboardPage({
       )
       .groupBy(goodsReceipts.tanggal),
     db
-      .select({ jatuhTempo: invoices.jatuhTempo, total: invoices.total })
+      .select({ jatuhTempo: invoices.jatuhTempo, total: sisaPiutangSql }) // sisa setelah DP/cicilan
       .from(invoices)
       .where(
         and(eq(invoices.status, "posted"), eq(invoices.statusBayar, "belum")),

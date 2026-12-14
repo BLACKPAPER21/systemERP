@@ -9,7 +9,7 @@
  * Semua fungsi menerima `tx` sebagai parameter pertama (K-3).
  * Melempar galat — tidak mengembalikan null — bila aturan bisnis dilanggar (K-4).
  * ============================================================ */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import type { Transaction } from "@/db";
 import {
@@ -150,6 +150,15 @@ export async function bayarKeSuplier(
   return { paymentId: pay.id, nomor: nomorPay };
 }
 
+/* Sisa piutang satu invoice = total − semua penerimaan (DP + cicilan).
+ * Ekspresi kolom agar halaman daftar dan dashboard memakai rumus yang sama.
+ * Nama tabel ditulis eksplisit: drizzle merender ${invoices.id} sebagai "id"
+ * tanpa tabel pada query satu-tabel, yang di dalam subquery akan terbaca p.id. */
+export const sisaPiutangSql = sql<string>`("invoices"."total" - COALESCE((
+  SELECT SUM(p.jumlah) FROM payments p
+  WHERE p.tipe = 'in' AND p.ref_type = 'invoice' AND p.ref_id = "invoices"."id"
+), 0))`;
+
 /* =====================================================================
  * terimaFromPelanggan — Penerimaan dari pelanggan, melunasi Invoice (J5)
  * PRD §9.6 J5: D 1-100 Kas & Bank / K 1-200 Piutang Usaha
@@ -171,7 +180,6 @@ export async function terimaFromPelanggan(
     .select({
       id: invoices.id,
       statusBayar: invoices.statusBayar,
-      total: invoices.total,
       status: invoices.status,
       soId: invoices.soId,
       nomor: invoices.nomor,
@@ -189,10 +197,16 @@ export async function terimaFromPelanggan(
   if (inv.statusBayar === "lunas")
     throw new Error("Invoice ini sudah dilunasi sebelumnya.");
 
-  const totalInv = Number(inv.total);
-  if (input.jumlah !== totalInv)
+  // Pembayaran sebagian (DP / cicilan) boleh; lunas saat sisa habis.
+  // Dihitung SETELAH kunci di atas didapat, agar melihat pembayaran yang baru commit.
+  const [{ sisa: sisaStr }] = await tx
+    .select({ sisa: sisaPiutangSql })
+    .from(invoices)
+    .where(eq(invoices.id, input.invoiceId));
+  const sisa = Number(sisaStr);
+  if (!(input.jumlah > 0) || input.jumlah > sisa)
     throw new Error(
-      `Jumlah pembayaran Rp ${input.jumlah.toLocaleString("id-ID")} tidak sama dengan total invoice Rp ${totalInv.toLocaleString("id-ID")}. Sistem hanya mendukung pelunasan penuh.`,
+      `Jumlah pembayaran Rp ${input.jumlah.toLocaleString("id-ID")} harus lebih dari 0 dan tidak melebihi sisa piutang Rp ${sisa.toLocaleString("id-ID")}.`,
     );
 
   // 2. Ambil nama pelanggan
@@ -245,8 +259,8 @@ export async function terimaFromPelanggan(
 
   if (!pay) throw new Error("Gagal menyimpan pembayaran.");
 
-  // 5. Tandai invoice lunas (§7.5)
-  await markInvoicePaid(tx, input.invoiceId);
+  // 5. Tandai invoice lunas (§7.5) bila pembayaran ini menghabiskan sisa
+  if (input.jumlah === sisa) await markInvoicePaid(tx, input.invoiceId);
 
   // 6. Log audit
   await logAudit(tx, {

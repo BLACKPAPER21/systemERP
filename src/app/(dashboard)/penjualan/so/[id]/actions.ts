@@ -250,6 +250,22 @@ export async function generateInvoiceAndCutStock(soId: number) {
         })
         .where(eq(invoices.id, invoiceId));
 
+      // DP (bayar awal) pada SO utang = penerimaan pertama atas invoice ini:
+      // J5 D Kas / K Piutang, sehingga sisa piutang = total − DP.
+      // ponytail: DP dibukukan pada tanggal invoice, bukan tanggal SO, karena bagan
+      // akun belum punya "Uang Muka Penjualan"; tambahkan akun itu bila DP perlu
+      // tercatat sebelum barang dikirim.
+      const bayarAwal = so.metodePembayaran === "utang" ? Number(so.bayarAwal || 0) : 0;
+      if (bayarAwal > 0) {
+        await terimaFromPelanggan(tx, {
+          invoiceId,
+          tanggal,
+          jumlah: bayarAwal,
+          metode: "kas",
+          userId: sesi.userId,
+        });
+      }
+
       await tx
         .update(salesOrders)
         .set({ status: "invoiced" })
