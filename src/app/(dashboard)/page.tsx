@@ -1,7 +1,7 @@
 /* MILIK M6 — Dashboard manajerial.
  *
  * Fitur:
- * - Filter periode (7 hari / 30 hari / 3 bulan terakhir / tahun ini) via ?periode=
+ * - Filter periode (7 hari / 30 hari / 3 bulan terakhir / tahun ini) disimpan di cookie (_m6/status-dasbor.ts), bukan di URL
  * - Ekspor ringkasan dashboard (CSV siap Excel & Cetak/PDF)
  * - Baris pintasan cepat (Quick Actions) sesuai peran pengguna
  * - KPI dengan perbandingan terhadap periode sebelumnya
@@ -10,7 +10,6 @@
  * - Transaksi terakhir: 5 terbaru (tanpa paging pada "Semua jenis", dengan paging saat difilter per jenis)
  * Stok kritis dipindah ke ikon notifikasi di header (lihat NotifikasiStok).
  */
-import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -28,6 +27,7 @@ import {
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronLeft,
   ChevronRight,
   CircleCheck,
   Search,
@@ -48,9 +48,8 @@ import {
   suppliers,
 } from "@/db/schema";
 import { AksesDitolak } from "@/components/shared/akses-ditolak";
-import { IndikatorTunda } from "@/components/shared/indikator-tunda";
+import { IndikatorKirim } from "@/components/shared/indikator-tunda";
 import { PageHeader } from "@/components/shared/page-header";
-import { Pagination } from "@/components/shared/pagination";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -74,17 +73,16 @@ import { formatAngka, formatRupiah, formatTanggal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { sisaPiutangSql } from "@/services/payment";
 
+import { aturDasbor } from "./_m6/aksi-dasbor";
 import { EksporDashboard } from "./_m6/ekspor-dashboard";
 import { GrafikArus, type TitikGrafik } from "./_m6/grafik-arus";
 import {
-  PERIODE_BAWAAN,
   PILIHAN_PERIODE,
   daftarEmberGrafik,
   hitungRentang,
-  parsePeriode,
   selisihHari,
-  type KodePeriode,
 } from "./_m6/periode";
+import { JENIS_TRANSAKSI, bacaStatusDasbor, type KodeJenis } from "./_m6/status-dasbor";
 
 /* ------------------------------------------------------------------ */
 /* Konstanta & tipe                                                    */
@@ -93,18 +91,6 @@ import {
 const TRANSAKSI_PER_HALAMAN = 5;
 /** Batas jumlah dokumen saat filter jenis tertentu dinyalakan. */
 const BATAS_TRANSAKSI_FILTER = 100;
-
-const JENIS_TRANSAKSI = [
-  { kode: "semua", label: "Semua jenis" },
-  { kode: "invoice", label: "Invoice penjualan" },
-  { kode: "pembayaran", label: "Pembayaran" },
-  { kode: "jurnal", label: "Jurnal" },
-  { kode: "penerimaan", label: "Penerimaan barang" },
-  { kode: "so", label: "Pesanan penjualan" },
-  { kode: "po", label: "Pesanan pembelian" },
-] as const;
-
-type KodeJenis = (typeof JENIS_TRANSAKSI)[number]["kode"];
 
 type TransaksiDashboard = {
   kunci: string;
@@ -126,22 +112,9 @@ function angka(nilai: string | number | null | undefined) {
   return Number(nilai ?? 0);
 }
 
-function teksParam(nilai: string | string[] | undefined) {
-  return (Array.isArray(nilai) ? nilai[0] : nilai)?.trim() ?? "";
-}
-
 /** Escape karakter wildcard LIKE agar input pengguna dicari apa adanya. */
 function polaCari(q: string) {
   return `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-}
-
-function hrefDashboard(p: { periode?: KodePeriode; q?: string; jenis?: string }) {
-  const params = new URLSearchParams();
-  if (p.periode && p.periode !== PERIODE_BAWAAN) params.set("periode", p.periode);
-  if (p.q) params.set("q", p.q);
-  if (p.jenis && p.jenis !== "semua") params.set("jenis", p.jenis);
-  const qs = params.toString();
-  return qs ? `/?${qs}` : "/";
 }
 
 async function ringkasanLaba(awal: string, akhir: string) {
@@ -255,25 +228,14 @@ function LegendaSeri({ warna, label, nilai }: { warna: string; label: string; ni
 /* Halaman                                                             */
 /* ------------------------------------------------------------------ */
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function DashboardPage() {
   const akses = await pageAccess(["owner", "keuangan"]);
   if (!akses.ok) return <AksesDitolak pesan={akses.pesan} />;
 
-  const params = await searchParams;
-  const periode = parsePeriode(teksParam(params.periode));
+  const { periode, q, jenis, halaman: halamanDiminta } = await bacaStatusDasbor();
   const rentang = hitungRentang(periode);
-  const q = teksParam(params.q).slice(0, 100);
-  const jenisParam = teksParam(params.jenis);
-  const jenis: KodeJenis = JENIS_TRANSAKSI.some((j) => j.kode === jenisParam)
-    ? (jenisParam as KodeJenis)
-    : "semua";
   const pakaiPaging = jenis !== "semua";
   const batasAmbil = pakaiPaging ? BATAS_TRANSAKSI_FILTER : TRANSAKSI_PER_HALAMAN;
-  const halamanDiminta = Math.max(1, Number(teksParam(params.halaman)) || 1);
   const pola = q ? polaCari(q) : null;
   const hariIni = rentang.akhir;
 
@@ -691,18 +653,20 @@ export default async function DashboardPage({
         deskripsi={`Ringkasan usaha · ${formatTanggal(rentang.awal)} – ${formatTanggal(rentang.akhir)}`}
         aksi={
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <nav
+            <form
+              action={aturDasbor}
               aria-label="Pilih periode"
               className="inline-flex rounded-lg border bg-background p-0.5"
             >
               {PILIHAN_PERIODE.map((p) => {
                 const aktif = p.kode === periode;
                 return (
-                  <Link
+                  <button
                     key={p.kode}
-                    href={hrefDashboard({ periode: p.kode, q, jenis })}
-                    aria-current={aktif ? "page" : undefined}
-                    scroll={false}
+                    type="submit"
+                    name="periode"
+                    value={p.kode}
+                    aria-pressed={aktif}
                     className={cn(
                       "rounded-md px-3 py-1.5 text-xs font-medium transition-colors has-data-tunda:bg-primary/15 has-data-tunda:text-foreground",
                       aktif
@@ -711,11 +675,11 @@ export default async function DashboardPage({
                     )}
                   >
                     {p.label}
-                    <IndikatorTunda />
-                  </Link>
+                    <IndikatorKirim nama="periode" nilai={p.kode} />
+                  </button>
                 );
               })}
-            </nav>
+            </form>
             <EksporDashboard
               data={{
                 kodePeriode: periode,
@@ -884,17 +848,13 @@ export default async function DashboardPage({
                 : `${TRANSAKSI_PER_HALAMAN} dokumen terbaru · ${rentang.label.toLowerCase()}`}
             </CardDescription>
           </div>
-          <Form
+          <form
             key={`${periode}|${q}|${jenis}`}
-            action="/"
-            scroll={false}
+            action={aturDasbor}
             role="search"
             aria-label="Cari transaksi"
             className="flex flex-wrap items-center gap-2"
           >
-            {periode !== PERIODE_BAWAAN ? (
-              <input type="hidden" name="periode" value={periode} />
-            ) : null}
             <div className="relative">
               <label htmlFor="cari-transaksi" className="sr-only">
                 Cari nomor dokumen atau nama pihak
@@ -930,17 +890,21 @@ export default async function DashboardPage({
             </select>
             <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
               Cari
+              {/* menyala hanya bila yang dikirim bukan tombol Reset */}
+              <IndikatorKirim nama="reset" nilai={null} />
             </button>
             {adaFilterTransaksi ? (
-              <Link
-                href={hrefDashboard({ periode })}
-                scroll={false}
+              <button
+                type="submit"
+                name="reset"
+                value="1"
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Reset
-              </Link>
+                <IndikatorKirim nama="reset" nilai="1" />
+              </button>
             ) : null}
-          </Form>
+          </form>
         </CardHeader>
 
         <Table className="min-w-160">
@@ -997,20 +961,59 @@ export default async function DashboardPage({
         </Table>
         {pakaiPaging ? (
           <div className="px-4 py-4">
-            <Pagination
-              basePath="/"
+            <PaginasiDasbor
               halaman={halamanTransaksi}
-              perHalaman={TRANSAKSI_PER_HALAMAN}
+              totalHalaman={totalHalamanTransaksi}
               total={semuaTransaksi.length}
-              filters={{
-                periode: periode !== PERIODE_BAWAAN ? periode : "",
-                q,
-                jenis,
-              }}
             />
           </div>
         ) : null}
       </Card>
     </div>
+  );
+}
+
+/** Paginasi transaksi dashboard: tombol form, halaman disimpan di cookie. */
+function PaginasiDasbor({
+  halaman,
+  totalHalaman,
+  total,
+}: {
+  halaman: number;
+  totalHalaman: number;
+  total: number;
+}) {
+  const kelas =
+    "inline-flex h-8 items-center rounded-md border bg-background px-2.5 text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-40 has-data-tunda:bg-accent";
+  return (
+    <form action={aturDasbor} className="flex items-center justify-between text-sm">
+      <p className="text-muted-foreground">
+        {total === 0 ? "Tidak ada data." : `Halaman ${halaman} dari ${totalHalaman} — ${total} data`}
+      </p>
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          name="halaman"
+          value={halaman - 1}
+          disabled={halaman <= 1}
+          aria-label="Halaman sebelumnya"
+          className={kelas}
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden />
+          <IndikatorKirim nama="halaman" nilai={String(halaman - 1)} />
+        </button>
+        <button
+          type="submit"
+          name="halaman"
+          value={halaman + 1}
+          disabled={halaman >= totalHalaman}
+          aria-label="Halaman berikutnya"
+          className={kelas}
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden />
+          <IndikatorKirim nama="halaman" nilai={String(halaman + 1)} />
+        </button>
+      </div>
+    </form>
   );
 }

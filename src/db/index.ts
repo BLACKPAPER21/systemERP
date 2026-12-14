@@ -5,6 +5,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { CacheMemori } from "./cache";
 import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as {
@@ -54,7 +55,14 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.pool = pool;
 }
 
-export const db = drizzle(pool, { schema });
+const cache = new CacheMemori();
+
+export const db = drizzle(pool, { schema, cache });
+
+// Transaksi ditandai agar cache mati di dalamnya (lihat cache.ts aturan 2 & 3).
+const transaksiAsli = db.transaction.bind(db);
+db.transaction = ((kerja, config) =>
+  cache.dalamTransaksi(() => transaksiAsli(kerja, config))) as typeof db.transaction;
 
 /* Semua fungsi layanan lintas modul menerima `tx` sebagai parameter pertama
  * dan TIDAK membuka transaksi sendiri (K-3). Batas transaksi ditentukan

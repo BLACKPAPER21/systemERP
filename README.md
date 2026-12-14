@@ -221,20 +221,25 @@ produksi terlebih dahulu.
 
 ## Pengujian
 
-Semua uji di bawah menulis ke database, jadi perhatikan kolom "Database".
+Uji yang menulis ke database ditandai di kolom "Database".
 
 | Perintah | Yang diuji | Database |
 |----------|------------|----------|
 | `npm run uji:posting` | Invoice → stok keluar → HPP → jurnal J3/J4 | Mana saja — selalu di-rollback |
 | `node --env-file=.env.local --import tsx tests/penjualan.ts` | Penjualan tunai; penjualan utang dengan DP dan cicilan; Piutang buku besar = sisa piutang invoice | Mana saja — selalu di-rollback |
+| `node --import tsx tests/validasi-so.ts` | Skema Zod SO dan total dihitung server | Tidak perlu |
+| `node --import tsx tests/cache.ts` | Aturan cache kueri: invalidasi per tabel, cache mati di transaksi, bacaan basi ditolak | Tidak perlu |
 | `M2_TEST_DATABASE_RESET_OK=yes node --import tsx tests/m2-integration.ts` | PO → GRN → stok/HPP → jurnal → bayar supplier | **Hanya database uji** yang baru di-seed (mis. `npm run db:local`); datanya tertinggal permanen |
+
+## Cache kueri
+
+`src/db/cache.ts` menyimpan hasil SELECT di memori server selama 60 detik (Neon ~275 ms per kueri). Insert/update/delete lewat Drizzle otomatis menghapus cache tabel yang terkena, dan di dalam `db.transaction` cache tidak dipakai. Penulisan dari luar aplikasi (psql, seed, aplikasi lain) baru terlihat setelah paling lama 60 detik. Cache hanya hidup di satu proses: bila nanti dijalankan beberapa instance, ganti dengan cache bersama (mis. Redis).
 
 ## Catatan terbuka
 
 | # | Hal | Akibat | Saran |
 |:-:|-----|--------|-------|
-| 1 | `createSO` belum memakai validasi Zod | Masukan dari form tidak divalidasi di sisi server (NF-4) | Buat `src/lib/validations/penjualan.ts` seperti modul lain |
-| 2 | DP SO utang dibukukan pada tanggal invoice, bukan tanggal SO | Bila SO utang tidak pernah dibuatkan invoice, DP-nya tidak tercatat di Kas | Tambah akun "Uang Muka Penjualan" (liabilitas) dan bukukan DP saat SO dibuat |
+| 1 | DP SO utang dibukukan pada tanggal invoice, bukan tanggal SO | Bila SO utang tidak pernah dibuatkan invoice, DP-nya tidak tercatat di Kas | Tambah akun "Uang Muka Penjualan" (liabilitas) dan bukukan DP saat SO dibuat |
 
 ## Struktur direktori
 
