@@ -43,6 +43,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoMark, LogoTeks } from "./logo";
 import { TombolTema } from "@/components/layout/tombol-tema";
+import { IndikatorTunda } from "@/components/shared/indikator-tunda";
 import { PERAN_LABEL, type PeranRute } from "@/lib/rute";
 
 type Peran = PeranRute;
@@ -132,6 +133,7 @@ function Navigasi({ peran, onPilih }: { peran: Peran; onPilih?: () => void }) {
                       aria-current={isAktif ? "page" : undefined}
                       className={cn(
                         "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                        "has-data-tunda:bg-sidebar-accent has-data-tunda:text-sidebar-accent-foreground",
                         isAktif
                           ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground shadow-sm"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -139,6 +141,7 @@ function Navigasi({ peran, onPilih }: { peran: Peran; onPilih?: () => void }) {
                     >
                       <m.icon className="h-4 w-4 shrink-0" aria-hidden />
                       {m.label}
+                      <IndikatorTunda />
                     </Link>
                   </li>
                 );

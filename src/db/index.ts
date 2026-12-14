@@ -19,7 +19,7 @@ function poolSize(): number {
   if (Number.isInteger(configured) && configured >= 1 && configured <= 100) return configured;
   try {
     const host = new URL(process.env.DATABASE_URL ?? "postgresql://localhost/postgres").hostname;
-    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" ? 1 : 10;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" ? 1 : 20; // ponytail: 20 = dashboard (17 kueri paralel) muat dalam satu putaran; naikkan via DB_POOL_MAX bila halaman lain lebih berat
   } catch {
     return 10;
   }

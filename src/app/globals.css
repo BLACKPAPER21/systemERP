@@ -265,6 +265,35 @@ html:not(.tema-vt) [data-kepala-aplikasi] {
   }
 }
 
+/* ---- Umpan balik klik (IndikatorTunda) ----
+ * Selama link sedang membuka: garis progres tipis di atas layar dan konten
+ * lama sedikit meredup (setelah 150ms, agar navigasi cepat tidak berkedip). */
+body:has([data-tunda])::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 200;
+  background: var(--primary);
+  transform-origin: left;
+  animation: progres-tunda 2s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+}
+@keyframes progres-tunda {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+main {
+  transition: opacity 200ms ease;
+}
+body:has([data-tunda]) main {
+  opacity: 0.6;
+  transition-delay: 150ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -278,6 +307,10 @@ html:not(.tema-vt) [data-kepala-aplikasi] {
   }
   [popover] {
     transition: none;
+  }
+  body:has([data-tunda])::before {
+    animation: none;
+    transform: scaleX(0.6);
   }
 }
 

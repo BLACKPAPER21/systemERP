@@ -48,6 +48,7 @@ import {
   suppliers,
 } from "@/db/schema";
 import { AksesDitolak } from "@/components/shared/akses-ditolak";
+import { IndikatorTunda } from "@/components/shared/indikator-tunda";
 import { PageHeader } from "@/components/shared/page-header";
 import { Pagination } from "@/components/shared/pagination";
 import { buttonVariants } from "@/components/ui/button";
@@ -703,13 +704,14 @@ export default async function DashboardPage({
                     aria-current={aktif ? "page" : undefined}
                     scroll={false}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors has-data-tunda:bg-primary/15 has-data-tunda:text-foreground",
                       aktif
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                     )}
                   >
                     {p.label}
+                    <IndikatorTunda />
                   </Link>
                 );
               })}
