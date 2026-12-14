@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import { pageAccess } from "@/lib/auth-guard";
 import { AksesDitolak } from "@/components/shared/akses-ditolak";
-=======
->>>>>>> Penjualan-Klp1-Progres-3
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,14 +18,11 @@ export const metadata = {
 };
 
 export default async function PesananPenjualanPage() {
-<<<<<<< HEAD
   // §4.2 — SO boleh dilihat keempat peran. Penjaga di halaman tetap wajib:
   // layout dan halaman dirender paralel, redirect di layout tidak menghentikannya.
   const akses = await pageAccess(["owner", "gudang", "sales", "keuangan"]);
   if (!akses.ok) return <AksesDitolak pesan={akses.pesan} />;
 
-=======
->>>>>>> Penjualan-Klp1-Progres-3
   const {
     data: pesanan,
     customers,
@@ -45,14 +39,14 @@ export default async function PesananPenjualanPage() {
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <PageHeader
-          judul="Sales Order (SO)"
+          judul="Pesanan Penjualan"
           deskripsi="Kelola daftar pesanan penjualan, daftar bayar, sisa piutang, dan status pembayaran."
         />
 
         <Link href="/penjualan/so/buat" className="shrink-0">
           <Button className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white">
             <Plus className="h-4 w-4" />
-            Buat SO Baru
+            Buat Pesanan Baru
           </Button>
         </Link>
       </div>
@@ -63,7 +57,7 @@ export default async function PesananPenjualanPage() {
             <DollarSign className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 font-medium">Nilai Transaksi (Confirmed+)</p>
+            <p className="text-sm text-gray-500 font-medium">Nilai Pesanan Dikonfirmasi</p>
             <h3 className="text-xl font-bold text-gray-900">
               {formatRupiah(Number(ringkasan?.totalPendapatan || 0))}
             </h3>
@@ -74,7 +68,7 @@ export default async function PesananPenjualanPage() {
             <ShoppingCart className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 font-medium">Total Dokumen SO</p>
+            <p className="text-sm text-gray-500 font-medium">Total Pesanan</p>
             <h3 className="text-2xl font-bold text-gray-900">
               {ringkasan?.totalPesanan || 0}
             </h3>
@@ -85,7 +79,7 @@ export default async function PesananPenjualanPage() {
             <FileText className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 font-medium">SO Confirmed</p>
+            <p className="text-sm text-gray-500 font-medium">Sudah Dikonfirmasi</p>
             <h3 className="text-2xl font-bold text-gray-900">
               {ringkasan?.pesananConfirmed || 0}
             </h3>
@@ -96,7 +90,7 @@ export default async function PesananPenjualanPage() {
             <Clock className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-sm text-gray-500 font-medium">SO Draft</p>
+            <p className="text-sm text-gray-500 font-medium">Masih Draft</p>
             <h3 className="text-2xl font-bold text-gray-900">
               {ringkasan?.pesananDraft || 0}
             </h3>

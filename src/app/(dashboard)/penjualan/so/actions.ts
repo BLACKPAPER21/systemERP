@@ -91,13 +91,10 @@ function hitungPelunasan(totalNilai: number, daftarBayar: ItemDaftarBayar[]) {
 
 export async function getPesananPenjualan() {
   try {
-<<<<<<< HEAD
     // Fungsi "use server" adalah endpoint POST publik: tanpa penjaga ini
     // siapa pun, bahkan tanpa login, dapat memanggilnya (NF-2/NF-3, §4.2 — SO: L untuk keempat peran).
     await requireRole(["owner", "gudang", "sales", "keuangan"]);
 
-=======
->>>>>>> Penjualan-Klp1-Progres-3
     const [
       rows,
       allItems,
@@ -115,7 +112,6 @@ export async function getPesananPenjualan() {
           status: salesOrders.status,
           total: salesOrders.total,
           metodePembayaran: salesOrders.metodePembayaran,
-          bayarAwal: salesOrders.bayarAwal,
           customerId: salesOrders.customerId,
           namaCustomer: customers.nama,
           dibuatOleh: users.nama,
@@ -243,16 +239,8 @@ export async function getPesananPenjualan() {
             ];
           }
         } else {
-          // Metode Utang setelah invoiced: tampilkan pembayaran dari tabel payments (dan bayarAwal jika ada)
-          const bayarAwalNum = Number(row.bayarAwal || 0);
-          if (bayarAwalNum > 0) {
-            daftarBayar.push({
-              id: `dp-${row.id}`,
-              tanggal: row.tanggal,
-              nominal: bayarAwalNum,
-              metode: "Bayar Awal",
-            });
-          }
+          // Metode Utang setelah invoiced: DP (bayar awal) sudah tercatat sebagai
+          // baris payments saat invoice dibuat, jadi cukup tampilkan tabel payments.
           daftarBayar.push(...pembayaranInvoice);
         }
       }

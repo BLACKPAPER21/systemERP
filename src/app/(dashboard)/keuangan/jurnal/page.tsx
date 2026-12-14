@@ -4,6 +4,9 @@
  */
 import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, SQL } from "drizzle-orm";
 
+import Link from "next/link";
+import { BookOpen, CheckCircle2, ChevronRight, Info, Search } from "lucide-react";
+
 import { db } from "@/db";
 import { journalEntries, journalLines, accounts, users } from "@/db/schema";
 import { pageAccess } from "@/lib/auth-guard";
@@ -18,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatRupiah, formatTanggal, STATUS_LABEL } from "@/lib/format";
+import { formatRupiah, formatTanggal } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 const PER_HALAMAN = 15;
@@ -106,122 +109,139 @@ export default async function JurnalPage({
   }
 
   const filters2 = { q, dari: tglDari, sampai: tglSampai };
+  const adaFilter = Boolean(q || tglDari || tglSampai);
+  const kelasInput =
+    "h-10 rounded-lg border border-input bg-background px-3 text-sm shadow-xs focus:outline-none focus:ring-2 focus:ring-ring/40";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <PageHeader
         judul="Jurnal Umum"
-        deskripsi="Seluruh jurnal akuntansi yang terbentuk otomatis dari transaksi operasional."
+        deskripsi="Catatan debit dan kredit yang terbentuk otomatis setiap ada transaksi."
       />
 
-      {/* Filter */}
-      <form method="GET" className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-muted-foreground">Cari nomor / keterangan</label>
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="Ketik untuk mencari…"
-            className="h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-muted-foreground">Dari tanggal</label>
-          <input
-            name="dari"
-            type="date"
-            defaultValue={tglDari}
-            className="h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-muted-foreground">Sampai tanggal</label>
-          <input
-            name="sampai"
-            type="date"
-            defaultValue={tglSampai}
-            className="h-9 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <button
-          type="submit"
-          className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-        >
-          Filter
+      <div className="flex gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <p className="text-foreground/80">
+          Jurnal <b>tidak diisi atau diubah di sini</b>. Jurnal dibuat otomatis saat invoice terbit,
+          barang diterima, pembayaran atau beban dicatat. Untuk koreksi, ubah atau batalkan dokumen
+          sumbernya. Klik nomor jurnal untuk melihat dokumen asalnya.
+        </p>
+      </div>
+
+      <form method="GET" className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-sm">
+        <label className="flex min-w-56 flex-1 flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Cari nomor / keterangan</span>
+          <span className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input name="q" defaultValue={q} placeholder="mis. INV/2026 atau Warung" className={`${kelasInput} w-full pl-9`} />
+          </span>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Dari tanggal</span>
+          <input name="dari" type="date" defaultValue={tglDari} className={kelasInput} />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Sampai tanggal</span>
+          <input name="sampai" type="date" defaultValue={tglSampai} className={kelasInput} />
+        </label>
+        <button type="submit" className="h-10 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">
+          Terapkan
         </button>
-        {(q || tglDari || tglSampai) && (
-          <a
-            href="/keuangan/jurnal"
-            className="h-9 inline-flex items-center rounded-md border px-4 text-sm text-muted-foreground hover:bg-accent"
-          >
-            Reset
-          </a>
+        {adaFilter && (
+          <Link href="/keuangan/jurnal" className="inline-flex h-10 items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted">
+            Hapus filter
+          </Link>
         )}
       </form>
 
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nomor JV</TableHead>
-              <TableHead>Tanggal</TableHead>
-              <TableHead>Keterangan</TableHead>
-              <TableHead>Jenis</TableHead>
-              <TableHead className="text-right">Total Debit</TableHead>
-              <TableHead className="text-right">Total Kredit</TableHead>
-              <TableHead>Dibuat Oleh</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                  Belum ada jurnal.
-                </TableCell>
-              </TableRow>
-            )}
-            {rows.map((r) => {
-              const entryLines = linesPerEntry.get(r.id) ?? [];
-              return [
-                <TableRow key={`h-${r.id}`} className="bg-muted/20 font-medium">
-                  <TableCell className="font-mono text-xs text-primary">{r.nomor}</TableCell>
-                  <TableCell>{formatTanggal(r.tanggal)}</TableCell>
-                  <TableCell>{r.keterangan}</TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.refType} />
-                  </TableCell>
-                  <TableCell className="text-right font-medium text-green-700">
-                    {formatRupiah(r.totalDebit)}
-                  </TableCell>
-                  <TableCell className="text-right font-medium text-blue-700">
-                    {formatRupiah(r.totalKredit)}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{r.dibuatOlehNama ?? "—"}</TableCell>
-                </TableRow>,
-                ...entryLines.map((l, i) => (
-                  <TableRow key={`l-${r.id}-${i}`} className="text-xs text-muted-foreground">
-                    <TableCell></TableCell>
-                    <TableCell></TableCell>
-                    <TableCell className="pl-6">
-                      <span className="font-mono text-xs text-muted-foreground">{l.kodeAkun}</span>
-                      {" "}{l.namaAkun}
-                      {l.keterangan ? <span className="ml-2 italic text-muted-foreground/70">({l.keterangan})</span> : null}
-                    </TableCell>
-                    <TableCell></TableCell>
-                    <TableCell className="text-right">
-                      {Number(l.debit) > 0 ? formatRupiah(l.debit) : "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {Number(l.kredit) > 0 ? formatRupiah(l.kredit) : "—"}
-                    </TableCell>
-                    <TableCell></TableCell>
-                  </TableRow>
-                )),
-              ];
-            })}
-          </TableBody>
-        </Table>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {total} jurnal{adaFilter ? " sesuai filter" : ""}
+      </p>
+
+      {rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed bg-card p-10 text-center">
+          <BookOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" aria-hidden />
+          <p className="font-medium">{adaFilter ? "Tidak ada jurnal yang cocok" : "Belum ada jurnal"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {adaFilter ? "Coba ubah kata kunci atau rentang tanggal." : "Jurnal akan muncul setelah ada transaksi."}
+          </p>
+        </div>
+      ) : (
+        <ul className="space-y-4">
+          {rows.map((r) => {
+            const entryLines = linesPerEntry.get(r.id) ?? [];
+            const seimbang = Number(r.totalDebit) === Number(r.totalKredit);
+            return (
+              <li key={r.id} className="overflow-hidden rounded-xl border bg-card shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/40 px-5 py-3.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/jurnal/${r.id}`} className="font-semibold text-primary hover:underline">
+                        {r.nomor}
+                      </Link>
+                      <StatusBadge status={r.refType} />
+                    </div>
+                    <p className="mt-1 text-sm">{r.keterangan}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {formatTanggal(r.tanggal)} · oleh {r.dibuatOlehNama ?? "sistem"}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/jurnal/${r.id}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                  >
+                    Lihat sumber <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                  </Link>
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-5">Akun</TableHead>
+                      <TableHead className="w-40 text-right">Debit</TableHead>
+                      <TableHead className="w-40 pr-5 text-right">Kredit</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {entryLines.map((l, i) => {
+                      const kredit = Number(l.kredit) > 0;
+                      return (
+                        <TableRow key={i}>
+                          {/* Konvensi akuntansi: baris kredit menjorok ke kanan */}
+                          <TableCell className={kredit ? "pl-12" : "pl-5"}>
+                            <span className="mr-2 text-xs tabular-nums text-muted-foreground">{l.kodeAkun}</span>
+                            <span className="font-medium">{l.namaAkun}</span>
+                            {l.keterangan ? <span className="ml-2 text-xs text-muted-foreground">{l.keterangan}</span> : null}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {Number(l.debit) > 0 ? formatRupiah(l.debit) : ""}
+                          </TableCell>
+                          <TableCell className="pr-5 text-right tabular-nums">
+                            {kredit ? formatRupiah(l.kredit) : ""}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    <TableRow className="border-t-2 bg-muted/20 font-semibold hover:bg-muted/20">
+                      <TableCell className="pl-5 text-xs font-medium text-muted-foreground">
+                        {seimbang ? (
+                          <span className="inline-flex items-center gap-1 text-green-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Seimbang
+                          </span>
+                        ) : (
+                          <span className="text-destructive">Tidak seimbang</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{formatRupiah(r.totalDebit)}</TableCell>
+                      <TableCell className="pr-5 text-right tabular-nums">{formatRupiah(r.totalKredit)}</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <Pagination
         basePath="/keuangan/jurnal"
@@ -233,4 +253,3 @@ export default async function JurnalPage({
     </div>
   );
 }
-

@@ -20,6 +20,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { formatAngka, formatRupiah } from "@/lib/format";
 
 import { ProdukFormDialog } from "./produk-form";
+import { HapusProdukButton } from "./hapus-produk-button";
 
 const PER_HALAMAN = 10;
 
@@ -125,7 +126,7 @@ export default async function ProdukPage({
                   <TableHead className="text-right">Stok Saat Ini</TableHead>
                   <TableHead className="text-right">Stok Minimum</TableHead>
                   <TableHead>Status</TableHead>
-                  {bolehUbah ? <TableHead className="w-[90px]">Ubah</TableHead> : null}
+                  {bolehUbah ? <TableHead className="w-[150px] text-right">Aksi</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -148,7 +149,7 @@ export default async function ProdukPage({
                         <StatusBadge status={p.aktif ? "aktif" : "nonaktif"} />
                       </TableCell>
                       {bolehUbah ? (
-                        <TableCell>
+                        <TableCell className="text-right">
                           <ProdukFormDialog
                             trigger={
                               <Button variant="ghost" size="sm">
@@ -166,6 +167,7 @@ export default async function ProdukPage({
                               aktif: p.aktif,
                             }}
                           />
+                          <HapusProdukButton id={p.id} nama={p.nama} />
                         </TableCell>
                       ) : null}
                     </TableRow>

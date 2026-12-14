@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -6,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatAngka } from "@/lib/format";
 import { catatStokFisik } from "../actions";
 
 type Produk = {
@@ -21,40 +22,37 @@ type Props = {
   daftarProduk: Produk[];
 };
 
-export function CatatStokFisikForm({
-  opnameId,
-  daftarProduk,
-}: Props) {
+type Pesan = { ok: boolean; teks: string } | null;
+
+export function CatatStokFisikForm({ opnameId, daftarProduk }: Props) {
   const router = useRouter();
 
   const [productId, setProductId] = useState("");
   const [qtyFisik, setQtyFisik] = useState("");
   const [keterangan, setKeterangan] = useState("");
-  const [pesan, setPesan] = useState("");
+  const [pesan, setPesan] = useState<Pesan>(null);
   const [loading, setLoading] = useState(false);
 
-  const produkTerpilih = daftarProduk.find(
-    (produk) => produk.id === Number(productId),
-  );
+  const produkTerpilih = daftarProduk.find((produk) => produk.id === Number(productId));
+  const selisih =
+    produkTerpilih && qtyFisik.trim() !== "" && !Number.isNaN(Number(qtyFisik))
+      ? Number(qtyFisik) - Number(produkTerpilih.stokSaatIni)
+      : null;
 
-  async function handleSubmit(
-    e: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setPesan("");
+    setPesan(null);
 
     if (!productId) {
-      setPesan("Silakan pilih produk terlebih dahulu.");
+      setPesan({ ok: false, teks: "Pilih produk terlebih dahulu." });
       return;
     }
-
     if (qtyFisik.trim() === "") {
-      setPesan("Jumlah stok fisik wajib diisi.");
+      setPesan({ ok: false, teks: "Jumlah stok fisik wajib diisi." });
       return;
     }
 
     setLoading(true);
-
     try {
       const hasil = await catatStokFisik({
         opnameId,
@@ -64,112 +62,137 @@ export function CatatStokFisikForm({
       });
 
       if (!hasil.ok) {
-        setPesan(hasil.pesan ?? "Gagal mencatat stok fisik.");
+        setPesan({ ok: false, teks: hasil.pesan ?? "Gagal mencatat stok fisik." });
         return;
       }
 
-      setPesan(hasil.pesan ?? "Stok fisik berhasil dicatat.");
+      setPesan({ ok: true, teks: `${produkTerpilih?.nama ?? "Produk"} tercatat.` });
       setProductId("");
       setQtyFisik("");
       setKeterangan("");
-
       router.refresh();
     } catch {
-      setPesan("Terjadi kesalahan saat menyimpan data.");
+      setPesan({ ok: false, teks: "Terjadi kesalahan saat menyimpan data." });
     } finally {
       setLoading(false);
     }
   }
 
-  if (daftarProduk.length === 0) {
-    return (
-      <div className="rounded-lg border p-4 text-sm text-muted-foreground">
-        Tidak ada produk aktif yang tersedia atau semua produk sudah dicatat.
-      </div>
-    );
-  }
-
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-4 rounded-lg border bg-background p-5"
-    >
-      <div>
-        <label className="mb-2 block text-sm font-medium">
-          Pilih Produk
-        </label>
+    <section className="rounded-xl border bg-card p-5">
+      <h2 className="font-semibold">Catat Stok Fisik</h2>
 
-        <select
-          value={productId}
-          onChange={(e) => setProductId(e.target.value)}
-          className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-          disabled={loading}
-        >
-          <option value="">-- Pilih Produk --</option>
-
-          {daftarProduk.map((produk) => (
-            <option key={produk.id} value={produk.id}>
-              {produk.sku} - {produk.nama}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {produkTerpilih && (
-        <div className="rounded-md bg-muted p-3">
-          <p className="text-sm text-muted-foreground">
-            Stok Sistem Saat Ini
-          </p>
-          <p className="text-xl font-semibold">
-            {produkTerpilih.stokSaatIni} {produkTerpilih.satuan}
-          </p>
-        </div>
-      )}
-
-      <div>
-        <label className="mb-2 block text-sm font-medium">
-          Jumlah Stok Fisik
-        </label>
-
-       <Input
-  type="number"
-  min="0"
-  step={
-    produkTerpilih?.satuan.toLowerCase() === "pcs"
-      ? "1"
-      : "0.01"
-  }
-  value={qtyFisik}
-          onChange={(e) => setQtyFisik(e.target.value)}
-          placeholder="Masukkan jumlah stok fisik"
-          disabled={loading}
-        />
-      </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-medium">
-          Keterangan (Opsional)
-        </label>
-
-        <Input
-          type="text"
-          maxLength={200}
-          value={keterangan}
-          onChange={(e) => setKeterangan(e.target.value)}
-          placeholder="Contoh: Hasil penghitungan gudang"
-          disabled={loading}
-        />
-      </div>
-
-      {pesan && (
-        <p className="text-sm text-blue-600" role="status">
-          {pesan}
+      {daftarProduk.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Semua produk aktif sudah dihitung. Lanjutkan dengan posting di bawah.
         </p>
-      )}
+      ) : (
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="produk">Produk</Label>
+            <select
+              id="produk"
+              value={productId}
+              onChange={(e) => {
+                setProductId(e.target.value);
+                setPesan(null);
+              }}
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              disabled={loading}
+            >
+              <option value="">Pilih produk…</option>
+              {daftarProduk.map((produk) => (
+                <option key={produk.id} value={produk.id}>
+                  {produk.sku} · {produk.nama}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              {daftarProduk.length} produk belum dihitung
+            </p>
+          </div>
 
-      <Button type="submit" disabled={loading}>
-        {loading ? "Menyimpan..." : "Simpan Stok Fisik"}
-      </Button>
-    </form>
+          <div className="space-y-1.5">
+            <Label htmlFor="qty">
+              Jumlah fisik{produkTerpilih ? ` (${produkTerpilih.satuan})` : ""}
+            </Label>
+            <Input
+              id="qty"
+              type="number"
+              min="0"
+              step={produkTerpilih?.satuan.toLowerCase() === "pcs" ? "1" : "0.01"}
+              inputMode="decimal"
+              value={qtyFisik}
+              onChange={(e) => setQtyFisik(e.target.value)}
+              placeholder="Hasil hitung di gudang"
+              disabled={loading}
+            />
+          </div>
+
+          {produkTerpilih ? (
+            <dl className="grid grid-cols-2 gap-3 rounded-lg bg-muted p-3 text-sm">
+              <div>
+                <dt className="text-muted-foreground">Stok sistem</dt>
+                <dd className="font-semibold tabular-nums">
+                  {formatAngka(produkTerpilih.stokSaatIni)} {produkTerpilih.satuan}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Selisih</dt>
+                <dd
+                  className={`font-semibold tabular-nums ${
+                    selisih === null
+                      ? "text-muted-foreground"
+                      : selisih > 0
+                        ? "text-emerald-600"
+                        : selisih < 0
+                          ? "text-red-600"
+                          : ""
+                  }`}
+                >
+                  {selisih === null
+                    ? "—"
+                    : selisih === 0
+                      ? "Cocok"
+                      : `${selisih > 0 ? "+" : ""}${formatAngka(selisih)}`}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="keterangan">
+              Keterangan <span className="font-normal text-muted-foreground">(opsional)</span>
+            </Label>
+            <Input
+              id="keterangan"
+              type="text"
+              maxLength={200}
+              value={keterangan}
+              onChange={(e) => setKeterangan(e.target.value)}
+              placeholder="mis. 2 pcs rusak di rak B"
+              disabled={loading}
+            />
+          </div>
+
+          {pesan ? (
+            <p
+              role={pesan.ok ? "status" : "alert"}
+              className={`rounded-md border p-2.5 text-sm ${
+                pesan.ok
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-red-200 bg-red-50 text-red-700"
+              }`}
+            >
+              {pesan.teks}
+            </p>
+          ) : null}
+
+          <Button type="submit" disabled={loading} className="w-full">
+            {loading ? "Menyimpan…" : "Simpan hasil hitung"}
+          </Button>
+        </form>
+      )}
+    </section>
   );
 }

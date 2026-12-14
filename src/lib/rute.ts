@@ -18,6 +18,14 @@ const TUJUAN: Record<PeranRute, string> = {
   sales: "/penjualan/so", // halaman kerja utama Sales; Produk tak lagi di menunya
 };
 
+/** Nama peran yang ditampilkan ke pengguna (kode peran tetap dipakai di logika). */
+export const PERAN_LABEL: Record<PeranRute, string> = {
+  owner: "Pemilik",
+  gudang: "Staf Gudang",
+  sales: "Kasir / Sales",
+  keuangan: "Staf Keuangan",
+};
+
 export function ruteAwal(peran: PeranRute | string | undefined): string {
   return TUJUAN[peran as PeranRute] ?? "/master/produk";
 }
