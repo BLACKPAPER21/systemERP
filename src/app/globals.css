@@ -64,7 +64,7 @@
   --input: oklch(0.34 0.03 266);
   --ring: oklch(0.66 0.17 264);
   --chart-1: oklch(0.66 0.17 264);
-  --chart-2: oklch(0.72 0.14 165);
+  --chart-2: oklch(0.69 0.14 165); /* divalidasi: pita terang mode gelap ≤ 0.70 */
   --chart-3: oklch(0.8 0.14 75);
   --chart-4: oklch(0.68 0.19 25);
   --chart-5: oklch(0.7 0.15 300);

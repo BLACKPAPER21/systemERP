@@ -28,20 +28,9 @@ import {
 import {
   ArrowDownRight,
   ArrowUpRight,
-  BookMarked,
-  Boxes,
   ChevronRight,
   CircleCheck,
-  CircleDollarSign,
-  ClipboardList,
-  FileClock,
-  FileSpreadsheet,
-  PlusCircle,
-  Receipt,
-  ReceiptText,
   Search,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 
 import { db } from "@/db";
@@ -79,7 +68,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { pageAccess, type Peran } from "@/lib/auth-guard";
+import { pageAccess } from "@/lib/auth-guard";
 import { formatAngka, formatRupiah, formatTanggal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { sisaPiutangSql } from "@/services/payment";
@@ -115,50 +104,6 @@ const JENIS_TRANSAKSI = [
 ] as const;
 
 type KodeJenis = (typeof JENIS_TRANSAKSI)[number]["kode"];
-
-const PINTASAN_CEPAT: {
-  label: string;
-  href: string;
-  ikon: typeof Boxes;
-  peran: Peran[];
-}[] = [
-  {
-    label: "Laporan Laba Rugi & Neraca",
-    href: "/keuangan/laporan",
-    ikon: FileSpreadsheet,
-    peran: ["owner", "keuangan"],
-  },
-  {
-    label: "Buat Sales Order",
-    href: "/penjualan/so/buat",
-    ikon: PlusCircle,
-    peran: ["owner"],
-  },
-  {
-    label: "Invoice Penjualan",
-    href: "/penjualan/so/invoice",
-    ikon: ReceiptText,
-    peran: ["owner", "keuangan"],
-  },
-  {
-    label: "Catat Pembayaran",
-    href: "/keuangan/pembayaran",
-    ikon: Wallet,
-    peran: ["owner", "keuangan"],
-  },
-  {
-    label: "Catat Beban",
-    href: "/keuangan/beban",
-    ikon: Receipt,
-    peran: ["owner", "keuangan"],
-  },
-  {
-    label: "Buku Besar",
-    href: "/keuangan/buku-besar",
-    ikon: BookMarked,
-    peran: ["owner", "keuangan"],
-  },
-];
 
 type TransaksiDashboard = {
   kunci: string;
@@ -248,62 +193,60 @@ async function ringkasanLaba(awal: string, akhir: string) {
 
 function Perubahan({ kini, lalu }: { kini: number; lalu: number }) {
   if (lalu === 0) {
-    return (
-      <span className="text-xs text-muted-foreground">
-        {kini === 0 ? "Belum ada data pembanding" : "Baru pada periode ini"}
-      </span>
-    );
+    return <>{kini === 0 ? "Belum ada pembanding" : "Baru pada periode ini"}</>;
   }
   const persen = ((kini - lalu) / Math.abs(lalu)) * 100;
   const naik = persen >= 0;
   const Ikon = naik ? ArrowUpRight : ArrowDownRight;
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-0.5 text-xs font-medium",
-        naik ? "text-emerald-700" : "text-rose-700",
-      )}
-    >
-      <Ikon className="h-3.5 w-3.5" aria-hidden="true" />
-      {formatAngka(Math.round(Math.abs(persen) * 10) / 10)}%
-      <span className="ml-1 font-normal text-muted-foreground">
-        vs periode sebelumnya
-      </span>
-    </span>
+    <>
+      <span
+        className={cn(
+          "inline-flex items-center gap-0.5 font-medium",
+          naik ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400",
+        )}
+      >
+        <Ikon className="h-3.5 w-3.5" aria-hidden="true" />
+        {formatAngka(Math.round(Math.abs(persen) * 10) / 10)}%
+      </span>{" "}
+      vs periode lalu
+    </>
   );
 }
 
-function KartuKpi({
+/* Satu sel pada strip KPI: label, angka utama, satu baris konteks. */
+function StatKpi({
   judul,
   nilai,
-  keterangan,
-  perubahan,
-  ikon: Ikon,
-  warnaIkon,
+  catatan,
+  className,
 }: {
   judul: string;
   nilai: string;
-  keterangan: string;
-  perubahan?: ReactNode;
-  ikon: typeof Boxes;
-  warnaIkon: string;
+  catatan: ReactNode;
+  className?: string;
 }) {
   return (
-    <Card className="gap-3">
-      <CardHeader className="flex-row items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <CardDescription>{judul}</CardDescription>
-          <CardTitle className="truncate text-xl tabular-nums">{nilai}</CardTitle>
-        </div>
-        <span className={`shrink-0 rounded-lg p-2 ${warnaIkon}`}>
-          <Ikon className="h-5 w-5" aria-hidden="true" />
-        </span>
-      </CardHeader>
-      <CardContent className="space-y-1">
-        {perubahan ? <div>{perubahan}</div> : null}
-        <p className="text-xs text-muted-foreground">{keterangan}</p>
-      </CardContent>
-    </Card>
+    <div className={cn("min-w-0 space-y-1 bg-card p-4", className)}>
+      <dt className="text-sm text-muted-foreground">{judul}</dt>
+      <dd className="whitespace-nowrap text-[clamp(1.125rem,1.5vw,1.5rem)] font-semibold tracking-tight tabular-nums">
+        {nilai}
+      </dd>
+      <dd className="text-xs text-muted-foreground">{catatan}</dd>
+    </div>
+  );
+}
+
+/* Legenda grafik yang sekaligus memuat total periode tiap seri. */
+function LegendaSeri({ warna, label, nilai }: { warna: string; label: string; nilai: string }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="size-2.5 rounded-full" style={{ background: warna }} aria-hidden="true" />
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-sm font-semibold tabular-nums">{nilai}</dd>
+    </div>
   );
 }
 
@@ -737,9 +680,6 @@ export default async function DashboardPage({
   const adaFilterTransaksi = q !== "" || jenis !== "semua";
 
   const totalNilaiPersediaan = angka(ringkasanPersediaan[0]?.totalNilai);
-  const pintasanTersedia = PINTASAN_CEPAT.filter((p) =>
-    p.peran.includes(akses.sesi.peran),
-  );
   const labelJenisAktif =
     JENIS_TRANSAKSI.find((j) => j.kode === jenis)?.label ?? "Semua jenis";
 
@@ -747,9 +687,33 @@ export default async function DashboardPage({
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
         judul={`Selamat datang, ${akses.sesi.nama}`}
-        deskripsi={`Ringkasan kondisi usaha · ${formatTanggal(rentang.awal)} – ${formatTanggal(rentang.akhir)}`}
+        deskripsi={`Ringkasan usaha · ${formatTanggal(rentang.awal)} – ${formatTanggal(rentang.akhir)}`}
         aksi={
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            <nav
+              aria-label="Pilih periode"
+              className="inline-flex rounded-lg border bg-background p-0.5"
+            >
+              {PILIHAN_PERIODE.map((p) => {
+                const aktif = p.kode === periode;
+                return (
+                  <Link
+                    key={p.kode}
+                    href={hrefDashboard({ periode: p.kode, q, jenis })}
+                    aria-current={aktif ? "page" : undefined}
+                    scroll={false}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                      aktif
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                    )}
+                  >
+                    {p.label}
+                  </Link>
+                );
+              })}
+            </nav>
             <EksporDashboard
               data={{
                 kodePeriode: periode,
@@ -792,125 +756,73 @@ export default async function DashboardPage({
                 })),
               }}
             />
-            <nav
-              aria-label="Pilih periode"
-              className="inline-flex rounded-lg border bg-background p-0.5"
-            >
-              {PILIHAN_PERIODE.map((p) => {
-                const aktif = p.kode === periode;
-                return (
-                  <Link
-                    key={p.kode}
-                    href={hrefDashboard({ periode: p.kode, q, jenis })}
-                    aria-current={aktif ? "page" : undefined}
-                    scroll={false}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                      aktif
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    )}
-                  >
-                    {p.label}
-                  </Link>
-                );
-              })}
-            </nav>
           </div>
         }
       />
 
-      {/* ---- Pintasan cepat ---- */}
-      <nav
-        aria-label="Pintasan cepat"
-        className="flex flex-wrap items-center gap-2"
-      >
-        <span className="mr-1 text-xs font-medium text-muted-foreground">
-          Pintasan:
-        </span>
-        {pintasanTersedia.map((item) => {
-          const Ikon = item.ikon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Ikon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* ---- KPI ---- */}
-      <section
-        aria-label="Indikator kinerja utama"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
-      >
-        <KartuKpi
-          judul={`Penjualan · ${rentang.label}`}
-          nilai={formatRupiah(labaKini.penjualan)}
-          perubahan={<Perubahan kini={labaKini.penjualan} lalu={labaLalu.penjualan} />}
-          keterangan={`Periode sebelumnya ${formatRupiah(labaLalu.penjualan)}`}
-          ikon={TrendingUp}
-          warnaIkon="bg-sky-100 text-sky-700"
-        />
-        <KartuKpi
-          judul={`Laba Bersih · ${rentang.label}`}
-          nilai={formatRupiah(labaKini.laba)}
-          perubahan={<Perubahan kini={labaKini.laba} lalu={labaLalu.laba} />}
-          keterangan={`Penjualan − HPP ${formatRupiah(labaKini.hpp)} − beban ${formatRupiah(labaKini.beban)}`}
-          ikon={CircleDollarSign}
-          warnaIkon="bg-emerald-100 text-emerald-700"
-        />
-        <KartuKpi
-          judul="Total Piutang"
-          nilai={formatRupiah(totalPiutang)}
-          keterangan={`${formatAngka(piutangTerbuka.length)} invoice belum lunas · ${formatAngka(invoiceJatuhTempo)} lewat jatuh tempo`}
-          ikon={ReceiptText}
-          warnaIkon="bg-amber-100 text-amber-700"
-        />
-        <KartuKpi
-          judul="Total Hutang"
-          nilai={formatRupiah(totalHutang)}
-          keterangan={`${formatAngka(hutangTerbuka.length)} penerimaan belum dibayar`}
-          ikon={Wallet}
-          warnaIkon="bg-violet-100 text-violet-700"
-        />
-        <KartuKpi
-          judul="Nilai Persediaan"
-          nilai={formatRupiah(totalNilaiPersediaan)}
-          keterangan={`Stok × harga pokok rata-rata · ${formatAngka(ringkasanPersediaan[0]?.jumlah ?? 0)} produk`}
-          ikon={Boxes}
-          warnaIkon="bg-blue-100 text-blue-700"
-        />
+      {/* ---- KPI: satu strip, garis pemisah 1px dari celah grid ---- */}
+      <section aria-label="Indikator kinerja utama">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-5">
+          <StatKpi
+            judul={`Penjualan · ${rentang.label}`}
+            nilai={formatRupiah(labaKini.penjualan)}
+            catatan={<Perubahan kini={labaKini.penjualan} lalu={labaLalu.penjualan} />}
+          />
+          <StatKpi
+            judul={`Laba bersih · ${rentang.label}`}
+            nilai={formatRupiah(labaKini.laba)}
+            catatan={<Perubahan kini={labaKini.laba} lalu={labaLalu.laba} />}
+          />
+          <StatKpi
+            judul="Piutang"
+            nilai={formatRupiah(totalPiutang)}
+            catatan={
+              <>
+                {formatAngka(piutangTerbuka.length)} invoice
+                {invoiceJatuhTempo > 0 ? (
+                  <span className="font-medium text-rose-700 dark:text-rose-400">
+                    {" "}· {formatAngka(invoiceJatuhTempo)} lewat tempo
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+          <StatKpi
+            judul="Hutang"
+            nilai={formatRupiah(totalHutang)}
+            catatan={`${formatAngka(hutangTerbuka.length)} penerimaan belum dibayar`}
+          />
+          <StatKpi
+            className="col-span-2 xl:col-span-1"
+            judul="Nilai persediaan"
+            nilai={formatRupiah(totalNilaiPersediaan)}
+            catatan={`${formatAngka(ringkasanPersediaan[0]?.jumlah ?? 0)} produk · harga pokok rata-rata`}
+          />
+        </dl>
       </section>
 
       {/* ---- Grafik + Perlu tindakan ---- */}
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
+      <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <Card>
-          <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+          <CardHeader className="flex-row flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div>
-              <CardTitle className="text-base">Penjualan vs Pembelian</CardTitle>
+              <CardTitle className="text-base">Penjualan vs pembelian</CardTitle>
               <CardDescription className="mt-1">
                 {rentang.kelompok === "bulan" ? "Per bulan" : "Per hari"} ·{" "}
                 {rentang.label.toLowerCase()}
               </CardDescription>
             </div>
-            <dl className="flex gap-6 text-right">
-              <div>
-                <dt className="text-xs text-muted-foreground">Penjualan</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatRupiah(labaKini.penjualan)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Pembelian</dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatRupiah(totalPembelianPeriode)}
-                </dd>
-              </div>
+            <dl className="flex gap-6">
+              <LegendaSeri
+                warna="var(--chart-1)"
+                label="Penjualan"
+                nilai={formatRupiah(labaKini.penjualan)}
+              />
+              <LegendaSeri
+                warna="var(--chart-2)"
+                label="Pembelian"
+                nilai={formatRupiah(totalPembelianPeriode)}
+              />
             </dl>
           </CardHeader>
           <CardContent>
@@ -918,46 +830,34 @@ export default async function DashboardPage({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex-row items-start justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Perlu Tindakan</CardTitle>
-              <CardDescription className="mt-1">
-                Dokumen yang menunggu diproses
-              </CardDescription>
-            </div>
-            <ClipboardList
-              className="h-5 w-5 text-muted-foreground"
-              aria-hidden="true"
-            />
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="text-base">Perlu tindakan</CardTitle>
+            <CardDescription>Dokumen yang menunggu diproses</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className={perluTindakan.length === 0 ? undefined : "px-0 -mb-4"}>
             {perluTindakan.length === 0 ? (
-              <p className="flex items-center gap-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CircleCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                 Semua dokumen sudah diproses.
               </p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y border-t">
                 {perluTindakan.map((t) => (
                   <li key={t.label}>
                     <Link
                       href={t.href}
-                      className="flex items-center justify-between gap-3 rounded-lg border bg-background px-3 py-2.5 text-sm transition-colors hover:bg-accent"
+                      className="flex items-center gap-3 px-4 py-3 text-sm transition-colors last:rounded-b-xl hover:bg-accent/60"
                     >
-                      <span className="flex items-center gap-3">
-                        <span
-                          className={cn(
-                            "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums",
-                            t.penting
-                              ? "bg-red-100 text-red-700"
-                              : "bg-secondary text-secondary-foreground",
-                          )}
-                        >
-                          {formatAngka(t.jumlah)}
-                        </span>
-                        {t.label}
+                      <span
+                        className={cn(
+                          "w-6 shrink-0 text-right font-semibold tabular-nums",
+                          t.penting && "text-rose-700 dark:text-rose-400",
+                        )}
+                      >
+                        {formatAngka(t.jumlah)}
                       </span>
+                      <span className="flex-1">{t.label}</span>
                       <ChevronRight
                         className="h-4 w-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
@@ -972,31 +872,28 @@ export default async function DashboardPage({
       </section>
 
       {/* ---- Transaksi terakhir ---- */}
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
+      <Card className="gap-0 pb-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-4">
           <div>
-            <CardTitle className="text-base">Transaksi Terakhir</CardTitle>
+            <CardTitle className="text-base">Transaksi terakhir</CardTitle>
             <CardDescription className="mt-1">
               {pakaiPaging
-                ? `${labelJenisAktif} pada periode ${rentang.label.toLowerCase()} · ${TRANSAKSI_PER_HALAMAN} per halaman`
-                : `${TRANSAKSI_PER_HALAMAN} dokumen paling baru pada periode ${rentang.label.toLowerCase()}`}
+                ? `${labelJenisAktif} · ${rentang.label.toLowerCase()}`
+                : `${TRANSAKSI_PER_HALAMAN} dokumen terbaru · ${rentang.label.toLowerCase()}`}
             </CardDescription>
           </div>
-          <FileClock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-        </CardHeader>
-        <CardContent className="px-0 pb-0">
           <Form
             key={`${periode}|${q}|${jenis}`}
             action="/"
             scroll={false}
             role="search"
             aria-label="Cari transaksi"
-            className="flex flex-wrap items-end gap-2 px-6 pb-4"
+            className="flex flex-wrap items-center gap-2"
           >
             {periode !== PERIODE_BAWAAN ? (
               <input type="hidden" name="periode" value={periode} />
             ) : null}
-            <div className="relative min-w-56 flex-1">
+            <div className="relative">
               <label htmlFor="cari-transaksi" className="sr-only">
                 Cari nomor dokumen atau nama pihak
               </label>
@@ -1009,127 +906,108 @@ export default async function DashboardPage({
                 type="search"
                 name="q"
                 defaultValue={q}
-                placeholder="Cari nomor dokumen, pelanggan, supplier…"
+                placeholder="Cari dokumen atau pihak…"
                 maxLength={100}
-                className="pl-8"
+                className="h-8 w-56 pl-8 text-sm"
               />
             </div>
-            <div>
-              <label htmlFor="jenis-transaksi" className="sr-only">
-                Jenis transaksi
-              </label>
-              <select
-                id="jenis-transaksi"
-                name="jenis"
-                defaultValue={jenis}
-                className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                {JENIS_TRANSAKSI.map((j) => (
-                  <option key={j.kode} value={j.kode}>
-                    {j.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button type="submit" className={buttonVariants({ size: "default" })}>
-              Terapkan
+            <label htmlFor="jenis-transaksi" className="sr-only">
+              Jenis transaksi
+            </label>
+            <select
+              id="jenis-transaksi"
+              name="jenis"
+              defaultValue={jenis}
+              className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              {JENIS_TRANSAKSI.map((j) => (
+                <option key={j.kode} value={j.kode}>
+                  {j.label}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Cari
             </button>
             {adaFilterTransaksi ? (
               <Link
                 href={hrefDashboard({ periode })}
                 scroll={false}
-                className={buttonVariants({ variant: "ghost" })}
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
               >
                 Reset
               </Link>
             ) : null}
           </Form>
+        </CardHeader>
 
-          <Table className="min-w-190">
-            <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead>Dokumen</TableHead>
-                <TableHead>Jenis / Sumber</TableHead>
-                <TableHead>Tanggal</TableHead>
-                <TableHead className="text-right">Nilai</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Arah</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transaksiDitampilkan.map((transaksi) => {
-                const ArahIkon =
-                  transaksi.arah === "masuk" ? ArrowDownRight : ArrowUpRight;
-                return (
-                  <TableRow key={transaksi.kunci}>
-                    <TableCell>
-                      <Link
-                        href={transaksi.href}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {transaksi.nomor}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <p>{transaksi.jenis}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {transaksi.pihak}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatTanggal(transaksi.tanggal)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatRupiah(transaksi.nilai)}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={transaksi.status} />
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`flex items-center justify-end gap-1 text-xs ${
-                          transaksi.arah === "masuk"
-                            ? "text-emerald-700"
-                            : "text-rose-700"
-                        }`}
-                      >
-                        <ArahIkon className="h-4 w-4" aria-hidden="true" />
-                        {transaksi.arah === "masuk" ? "Masuk" : "Keluar"}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {semuaTransaksi.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="py-8 text-center text-muted-foreground"
+        <Table className="min-w-160">
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="pl-4">Dokumen</TableHead>
+              <TableHead>Keterangan</TableHead>
+              <TableHead>Tanggal</TableHead>
+              <TableHead className="text-right">Nilai</TableHead>
+              <TableHead className="pr-4">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {transaksiDitampilkan.map((transaksi) => (
+              <TableRow key={transaksi.kunci}>
+                <TableCell className="pl-4">
+                  <Link
+                    href={transaksi.href}
+                    className="font-medium text-primary hover:underline"
                   >
-                    {adaFilterTransaksi
-                      ? "Tidak ada transaksi yang cocok dengan pencarian/filter."
-                      : "Belum ada transaksi pada periode ini."}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-          {pakaiPaging ? (
-            <div className="px-6 pb-4">
-              <Pagination
-                basePath="/"
-                halaman={halamanTransaksi}
-                perHalaman={TRANSAKSI_PER_HALAMAN}
-                total={semuaTransaksi.length}
-                filters={{
-                  periode: periode !== PERIODE_BAWAAN ? periode : "",
-                  q,
-                  jenis,
-                }}
-              />
-            </div>
-          ) : null}
-        </CardContent>
+                    {transaksi.nomor}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <p>{transaksi.jenis}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {transaksi.pihak}
+                  </p>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {formatTanggal(transaksi.tanggal)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatRupiah(transaksi.nilai)}
+                </TableCell>
+                <TableCell className="pr-4">
+                  <StatusBadge status={transaksi.status} />
+                </TableCell>
+              </TableRow>
+            ))}
+            {semuaTransaksi.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={5}
+                  className="py-8 text-center text-muted-foreground"
+                >
+                  {adaFilterTransaksi
+                    ? "Tidak ada transaksi yang cocok dengan pencarian/filter."
+                    : "Belum ada transaksi pada periode ini."}
+                </TableCell>
+              </TableRow>
+            ) : null}
+          </TableBody>
+        </Table>
+        {pakaiPaging ? (
+          <div className="px-4 py-4">
+            <Pagination
+              basePath="/"
+              halaman={halamanTransaksi}
+              perHalaman={TRANSAKSI_PER_HALAMAN}
+              total={semuaTransaksi.length}
+              filters={{
+                periode: periode !== PERIODE_BAWAAN ? periode : "",
+                q,
+                jenis,
+              }}
+            />
+          </div>
+        ) : null}
       </Card>
     </div>
   );
