@@ -59,7 +59,11 @@ export function TombolTema() {
     const y = kotak.top + kotak.height / 2;
     const jari = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
 
+    // .tema-vt mencopot nama transisi header (globals.css) agar header ikut
+    // terbuka bersama lingkaran, bukan berganti tema seketika.
+    html.classList.add("tema-vt");
     const transisi = document.startViewTransition(terapkan);
+    transisi.finished.finally(() => html.classList.remove("tema-vt"));
     transisi.ready
       .then(() => {
         html.animate(

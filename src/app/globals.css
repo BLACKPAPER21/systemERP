@@ -166,6 +166,121 @@
   animation: none;
   mix-blend-mode: normal;
 }
+/* ---- Animasi halaman (template.tsx) ----
+ * Keluar cepat agar tidak bersaing perhatian, masuk lebih pelan dengan
+ * sedikit naik. Durasi pendek supaya aplikasi kerja tetap terasa sigap. */
+:root {
+  --vt-keluar: 120ms;
+  --vt-masuk: 220ms;
+  --vt-gerak: 320ms;
+  --vt-ease-masuk: cubic-bezier(0.16, 1, 0.3, 1);
+  --vt-ease-keluar: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Klik selama animasi tetap sampai ke halaman. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(.konten-keluar) {
+  animation: var(--vt-keluar) var(--vt-ease-keluar) both vt-pudar reverse;
+}
+::view-transition-new(.konten-masuk) {
+  animation:
+    var(--vt-masuk) var(--vt-ease-masuk) var(--vt-keluar) both vt-pudar,
+    var(--vt-gerak) var(--vt-ease-masuk) both vt-naik;
+}
+/* Halaman yang sama berubah isi: crossfade singkat tanpa gerak. */
+::view-transition-old(.konten-ganti) {
+  animation: var(--vt-keluar) ease-out both vt-pudar reverse;
+}
+::view-transition-new(.konten-ganti) {
+  animation: var(--vt-masuk) ease-out both vt-pudar;
+}
+
+@keyframes vt-pudar {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-naik {
+  from {
+    transform: translateY(8px);
+  }
+}
+
+/* Header sticky tetap di tempat dan di atas konten yang beranimasi. Tidak
+ * dipakai saat ganti tema (.tema-vt), supaya header ikut animasi lingkaran. */
+html:not(.tema-vt) [data-kepala-aplikasi] {
+  view-transition-name: kepala-aplikasi;
+}
+::view-transition-group(kepala-aplikasi) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(kepala-aplikasi) {
+  display: none;
+}
+::view-transition-new(kepala-aplikasi) {
+  animation: none;
+}
+
+/* Dialog & popover: muncul dengan pudar + sedikit membesar. */
+@keyframes muncul-panel {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes muncul-latar {
+  from {
+    opacity: 0;
+  }
+}
+[data-slot="dialog"] {
+  animation: muncul-latar 150ms ease-out;
+}
+[data-slot="dialog-content"] {
+  animation: muncul-panel 200ms var(--vt-ease-masuk);
+}
+
+/* Popover notifikasi (Popover API): animasi buka dan tutup murni CSS. */
+[popover] {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out,
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+[popover]:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+  [data-slot="dialog"],
+  [data-slot="dialog-content"] {
+    animation: none;
+  }
+  [popover] {
+    transition: none;
+  }
+}
+
 /* Cadangan untuk browser tanpa View Transitions: warna memudar pelan. */
 .tema-transisi,
 .tema-transisi *,

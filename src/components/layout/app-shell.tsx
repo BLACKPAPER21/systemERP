@@ -228,7 +228,7 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 print:hidden flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
+        <header data-kepala-aplikasi className="sticky top-0 z-30 print:hidden flex items-center justify-between gap-3 border-b bg-background/85 px-4 py-3 backdrop-blur md:px-8">
           <div className="flex items-center gap-2">
             <button
               type="button"
