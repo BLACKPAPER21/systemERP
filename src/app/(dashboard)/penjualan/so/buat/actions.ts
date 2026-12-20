@@ -3,11 +3,13 @@
 import { db } from "@/db";
 import { salesOrders, salesOrderItems } from "@/db/schema/sales";
 import { customers, products } from "@/db/schema/master";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth-guard";
 import { generateDocNumber } from "@/services/numbering";
 import { logAudit } from "@/services/audit";
+import { skemaSO } from "@/lib/validations/penjualan";
+import { formatDesimal, subtotalItem, totalItem } from "@/lib/validations/pembelian";
 
 export interface CreateSOItemInput {
   productId: string | number;
@@ -48,7 +50,8 @@ export async function getFormOptions() {
         hargaJual: products.hargaJual,
         stok: products.stokSaatIni,
       })
-      .from(products);
+      .from(products)
+      .where(eq(products.aktif, true)); // sama seperti form PO
 
     return {
       success: true,
@@ -65,45 +68,54 @@ export async function createSO(data: CreateSOPayload) {
   try {
     const sesi = await requireRole(["owner", "sales"]);
 
+    const parsed = skemaSO.safeParse(data);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues.map((i) => i.message).join("; ") };
+    }
+    const input = parsed.data;
+
     const totalQtyPerProduk = new Map<number, number>();
-    for (const item of data.items) {
-      const prodId = Number(item.productId);
-      const qty = Number(item.qty || 0);
-      totalQtyPerProduk.set(prodId, (totalQtyPerProduk.get(prodId) || 0) + qty);
+    for (const item of input.items) {
+      totalQtyPerProduk.set(item.productId, (totalQtyPerProduk.get(item.productId) || 0) + item.qty);
     }
 
-    const productIds = Array.from(totalQtyPerProduk.keys());
-    if (productIds.length > 0) {
-      const dbProducts = await db
-        .select({
-          id: products.id,
-          nama: products.nama,
-          stok: products.stokSaatIni,
-        })
-        .from(products)
-        .where(inArray(products.id, productIds));
+    const dbProducts = await db
+      .select({
+        id: products.id,
+        nama: products.nama,
+        stok: products.stokSaatIni,
+        hargaJual: products.hargaJual,
+        aktif: products.aktif,
+      })
+      .from(products)
+      .where(inArray(products.id, Array.from(totalQtyPerProduk.keys())));
+    const productMap = new Map(dbProducts.map((p) => [p.id, p]));
 
-      const productMap = new Map(dbProducts.map((p) => [p.id, p]));
-
-      for (const [prodId, totalQtyDiminta] of totalQtyPerProduk.entries()) {
-        const produkDb = productMap.get(prodId);
-        if (!produkDb) {
-          return { success: false, error: "Salah satu produk tidak ditemukan di database." };
-        }
-        const stokTersedia = Number(produkDb.stok || 0);
-        if (totalQtyDiminta > stokTersedia) {
-          return {
-            success: false,
-            error: `Jumlah stok tidak mencukupi untuk produk "${produkDb.nama}" (Tersedia: ${stokTersedia}, Diminta: ${totalQtyDiminta}).`,
-          };
-        }
+    for (const [prodId, totalQtyDiminta] of totalQtyPerProduk.entries()) {
+      const produkDb = productMap.get(prodId);
+      if (!produkDb || !produkDb.aktif) {
+        return { success: false, error: "Salah satu produk tidak ditemukan atau sudah tidak aktif." };
+      }
+      const stokTersedia = Number(produkDb.stok || 0);
+      if (totalQtyDiminta > stokTersedia) {
+        return {
+          success: false,
+          error: `Jumlah stok tidak mencukupi untuk produk "${produkDb.nama}" (Tersedia: ${stokTersedia}, Diminta: ${totalQtyDiminta}).`,
+        };
       }
     }
 
-    const metode = data.metodePembayaran === "utang" ? "utang" : "cash";
-    const totalNilai = Math.max(0, Number(data.total || 0));
-    const uangDiterima =
-      metode === "cash" ? Math.max(0, Number(data.uangDiterima || 0)) : 0;
+    // Harga dan total dihitung server dari harga jual di database (dalam sen),
+    // bukan dari angka kiriman browser yang dapat dimanipulasi.
+    const baris = input.items.map((item) => {
+      const harga = productMap.get(item.productId)!.hargaJual;
+      const qty = item.qty.toFixed(2);
+      return { productId: item.productId, qty, harga, subtotal: subtotalItem(qty, harga) };
+    });
+    const totalNilai = Number(totalItem(baris.map((b) => b.subtotal)));
+
+    const metode = input.metodePembayaran;
+    const uangDiterima = metode === "cash" ? input.uangDiterima : 0;
 
     if (metode === "cash" && uangDiterima < totalNilai) {
       return {
@@ -112,8 +124,8 @@ export async function createSO(data: CreateSOPayload) {
       };
     }
 
-    const rawBayarAwal = Number(data.bayarAwal || 0);
-    if (metode === "utang" && totalNilai > 0 && rawBayarAwal >= totalNilai) {
+    const rawBayarAwal = input.bayarAwal;
+    if (metode === "utang" && rawBayarAwal >= totalNilai) {
       return {
         success: false,
         error:
@@ -122,13 +134,9 @@ export async function createSO(data: CreateSOPayload) {
     }
 
     const uangKembalian = metode === "cash" ? Math.max(0, uangDiterima - totalNilai) : 0;
-    const jumlahCicilan =
-      metode === "utang" ? Math.max(1, Number(data.jumlahCicilan || 1)) : 1;
-    const tenggat = metode === "utang" ? data.tenggat || null : null;
-    const bayarAwal =
-      metode === "utang"
-        ? Math.max(0, Math.min(rawBayarAwal, totalNilai))
-        : 0;
+    const jumlahCicilan = metode === "utang" ? input.jumlahCicilan : 1;
+    const tenggat = metode === "utang" ? input.tenggat ?? null : null;
+    const bayarAwal = metode === "utang" ? rawBayarAwal : 0;
     const sisaPiutang = Math.max(0, totalNilai - bayarAwal);
 
     let nomorSO = "";
@@ -140,8 +148,8 @@ export async function createSO(data: CreateSOPayload) {
         .insert(salesOrders)
         .values({
           nomor: nomorSO,
-          customerId: Number(data.customerId),
-          tanggal: data.tanggal,
+          customerId: input.customerId,
+          tanggal: input.tanggal,
           status: "draft",
           total: String(totalNilai),
           metodePembayaran: metode,
@@ -154,12 +162,12 @@ export async function createSO(data: CreateSOPayload) {
         })
         .returning({ id: salesOrders.id });
 
-      const itemsToInsert = data.items.map((item) => ({
+      const itemsToInsert = baris.map((b) => ({
         soId: newSo!.id,
-        productId: Number(item.productId),
-        qty: String(item.qty),
-        hargaSatuan: String(item.harga),
-        subtotal: String(item.subtotal),
+        productId: b.productId,
+        qty: b.qty,
+        hargaSatuan: b.harga,
+        subtotal: formatDesimal(b.subtotal),
       }));
 
       await tx.insert(salesOrderItems).values(itemsToInsert);

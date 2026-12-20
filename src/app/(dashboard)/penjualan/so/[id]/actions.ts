@@ -10,6 +10,7 @@ import { recordStockOut } from "@/services/stock";
 import { createJournalEntry } from "@/services/journal";
 import { generateDocNumber } from "@/services/numbering";
 import { logAudit } from "@/services/audit";
+import { terimaFromPelanggan } from "@/services/payment";
 
 export async function getDetailSO(id: number) {
   try {
@@ -249,6 +250,22 @@ export async function generateInvoiceAndCutStock(soId: number) {
         })
         .where(eq(invoices.id, invoiceId));
 
+      // DP (bayar awal) pada SO utang = penerimaan pertama atas invoice ini:
+      // J5 D Kas / K Piutang, sehingga sisa piutang = total − DP.
+      // ponytail: DP dibukukan pada tanggal invoice, bukan tanggal SO, karena bagan
+      // akun belum punya "Uang Muka Penjualan"; tambahkan akun itu bila DP perlu
+      // tercatat sebelum barang dikirim.
+      const bayarAwal = so.metodePembayaran === "utang" ? Number(so.bayarAwal || 0) : 0;
+      if (bayarAwal > 0) {
+        await terimaFromPelanggan(tx, {
+          invoiceId,
+          tanggal,
+          jumlah: bayarAwal,
+          metode: "kas",
+          userId: sesi.userId,
+        });
+      }
+
       await tx
         .update(salesOrders)
         .set({ status: "invoiced" })
@@ -308,11 +325,13 @@ export async function markCashInvoicePaidOnPrint(soId: number) {
           id: invoices.id,
           nomor: invoices.nomor,
           statusBayar: invoices.statusBayar,
+          total: invoices.total,
         })
         .from(invoices)
         .where(eq(invoices.soId, soId))
         .orderBy(desc(invoices.id))
-        .limit(1);
+        .limit(1)
+        .for("update"); // cetak ganda bersamaan: yang kedua menunggu lalu melihat "lunas"
 
       if (!inv) {
         statusBayarHasil = "belum";
@@ -320,23 +339,14 @@ export async function markCashInvoicePaidOnPrint(soId: number) {
       }
 
       if (so.metodePembayaran === "cash" && inv.statusBayar !== "lunas") {
-        await tx
-          .update(invoices)
-          .set({ statusBayar: "lunas" })
-          .where(eq(invoices.id, inv.id));
-
-        await logAudit(tx, {
+        // Jalur pelunasan yang sama dengan halaman Pembayaran: jurnal J5
+        // (D Kas / K Piutang), baris payments, status lunas, dan audit.
+        await terimaFromPelanggan(tx, {
+          invoiceId: inv.id,
+          tanggal: new Date(),
+          jumlah: Number(inv.total),
+          metode: "kas",
           userId: sesi.userId,
-          aksi: "update",
-          entitas: "invoices",
-          entitasId: inv.id,
-          detail: {
-            nomor: inv.nomor,
-            soId,
-            metodePembayaran: "cash",
-            statusBayar: "lunas",
-            pemicu: "cetak_invoice",
-          },
         });
 
         statusBayarHasil = "lunas";

@@ -26,6 +26,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { formatRupiah, formatTanggal } from "@/lib/format";
 import { PembayaranKeluarDialog } from "@/components/keuangan/pembayaran-keluar-dialog";
 import { PembayaranMasukDialog } from "@/components/keuangan/pembayaran-masuk-dialog";
+import { sisaPiutangSql } from "@/services/payment";
 
 export default async function PembayaranPage() {
   const akses = await pageAccess(["owner", "keuangan"]);
@@ -54,7 +55,7 @@ export default async function PembayaranPage() {
       nomor: invoices.nomor,
       tanggal: invoices.tanggal,
       jatuhTempo: invoices.jatuhTempo,
-      total: invoices.total,
+      total: sisaPiutangSql, // sisa setelah DP/cicilan, bukan nilai invoice
       statusBayar: invoices.statusBayar,
       namaPelanggan: customers.nama,
     })
@@ -164,7 +165,7 @@ export default async function PembayaranPage() {
                 <TableHead>Pelanggan</TableHead>
                 <TableHead>Tanggal</TableHead>
                 <TableHead>Jatuh Tempo</TableHead>
-                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Sisa Piutang</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead></TableHead>
               </TableRow>

@@ -35,7 +35,7 @@ export default async function AkunPage() {
     <div>
       <PageHeader
         judul="Bagan Akun"
-        deskripsi="Bagan akun terkunci pada 8 akun standar dan diisi melalui data seed; tidak dapat ditambah atau diubah."
+        deskripsi="Daftar 8 akun standar yang dipakai seluruh pencatatan. Akun sudah disiapkan sistem dan tidak dapat diubah."
       />
 
       <div className="rounded-lg border bg-background">

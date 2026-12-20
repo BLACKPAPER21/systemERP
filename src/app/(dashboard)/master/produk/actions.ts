@@ -112,3 +112,65 @@ export async function simpanProduk(
   revalidatePath("/master/produk");
   return { ok: true, pesan: "Produk tersimpan." };
 }
+/* hapusProduk — hanya produk yang belum pernah dipakai transaksi.
+ * Produk yang sudah muncul di PO/GRN/SO/kartu stok/opname harus tetap ada
+ * agar riwayatnya utuh; untuk itu jalurnya menonaktifkan lewat tombol Ubah.
+ */
+export async function hapusProduk(id: number): Promise<AksiHasil> {
+  const sesi = await requireRole(["owner"]);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, pesan: "ID produk tidak valid." };
+  }
+
+  const [target] = await db
+    .select({ id: products.id, sku: products.sku, nama: products.nama })
+    .from(products)
+    .where(eq(products.id, id))
+    .limit(1);
+  if (!target) return { ok: false, pesan: "Produk tidak ditemukan." };
+
+  const jejak = await db.execute<{ po: number; grn: number; so: number; kartu: number; opname: number }>(sql`
+    SELECT
+      (SELECT count(*) FROM purchase_order_items WHERE product_id = ${id}) AS po,
+      (SELECT count(*) FROM goods_receipt_items  WHERE product_id = ${id}) AS grn,
+      (SELECT count(*) FROM sales_order_items    WHERE product_id = ${id}) AS so,
+      (SELECT count(*) FROM stock_movements      WHERE product_id = ${id}) AS kartu,
+      (SELECT count(*) FROM stock_opname_items   WHERE product_id = ${id}) AS opname
+  `);
+  const j = jejak.rows[0];
+  const rincian = [
+    [j?.po, "pesanan pembelian"],
+    [j?.grn, "penerimaan barang"],
+    [j?.so, "pesanan penjualan"],
+    [j?.kartu, "kartu stok"],
+    [j?.opname, "stock opname"],
+  ]
+    .filter(([n]) => Number(n ?? 0) > 0)
+    .map(([, label]) => label);
+
+  if (rincian.length > 0) {
+    return {
+      ok: false,
+      pesan: `Produk "${target.nama}" tidak dapat dihapus karena sudah dipakai di ${rincian.join(", ")}. Nonaktifkan saja lewat tombol Ubah agar tidak muncul lagi di transaksi baru.`,
+    };
+  }
+
+  try {
+    await db.delete(products).where(eq(products.id, id));
+  } catch (err) {
+    console.error("Gagal menghapus produk:", err);
+    return { ok: false, pesan: "Produk gagal dihapus karena masih dirujuk data lain. Nonaktifkan saja lewat tombol Ubah." };
+  }
+
+  await logAudit(db, {
+    userId: sesi.userId,
+    aksi: "cancel",
+    entitas: "products",
+    entitasId: id,
+    detail: { dihapus: true, sku: target.sku, nama: target.nama },
+  });
+
+  revalidatePath("/master/produk");
+  return { ok: true, pesan: `Produk "${target.nama}" dihapus.` };
+}

@@ -24,7 +24,7 @@ export function BuatStockOpnameButton() {
         return;
       }
 
-      router.push("/persediaan/stock-opname");
+      router.push(hasil.id ? `/persediaan/stock-opname/${hasil.id}` : "/persediaan/stock-opname");
       router.refresh();
     } catch {
       setPesan("Terjadi kesalahan saat membuat dokumen Stock Opname.");
